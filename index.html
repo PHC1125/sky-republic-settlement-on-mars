@@ -245,6 +245,47 @@
       white-space: nowrap;
     }
 
+    /* Bottom Exploded View Control Pill */
+    .explode-bar {
+      position: fixed;
+      left: 50%;
+      bottom: 18px;
+      transform: translateX(-50%) translateY(110px);
+      opacity: 0;
+      pointer-events: none;
+      z-index: 25;
+      background: var(--bg-panel);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 10px 16px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      box-shadow: 0 14px 36px rgba(0,0,0,0.45);
+      transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.24s ease;
+      max-width: calc(100vw - 340px);
+    }
+    .explode-bar.visible {
+      transform: translateX(-50%) translateY(0);
+      opacity: 1;
+      pointer-events: auto;
+    }
+    .explode-label {
+      display: flex; flex-direction: column; min-width: 170px;
+    }
+    .explode-label strong { font-size: 12px; color: #ffd4ba; }
+    .explode-label span { font-size: 11px; color: var(--text-muted); }
+    #explode-slider {
+      width: 180px;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+    #explode-pct {
+      font-size: 12px; font-weight: 700; min-width: 38px; text-align: right; color: var(--text-main);
+    }
+
     /* Loading Overlay */
     #loader {
       position: fixed; inset: 0; z-index: 100;
@@ -292,10 +333,22 @@
       <button class="btn" data-cam="top">Top-Down</button>
       <button class="btn hide-sm" data-cam="hub">Central Hub</button>
       <button class="btn hide-sm" data-cam="side">Low Angle</button>
+      <button class="btn" id="btn-explode" title="Animate Exploded Assembly View (E)">Explode View</button>
       <button class="btn" id="btn-autopan" title="Slowly fly around the board showcasing different angles (Space)">Auto Pan</button>
       <button class="btn" id="btn-toggle-floor" title="Toggle Playroom Floor">Floor: Off</button>
       <button class="btn" id="btn-toggle-ui" title="Toggle Sidebar">Hide UI</button>
     </div>
+  </div>
+
+  <div class="explode-bar" id="explode-bar">
+    <div class="explode-label">
+      <strong>Exploded Assembly</strong>
+      <span id="explode-stage-text">Full Assembled Board</span>
+    </div>
+    <input type="range" id="explode-slider" min="0" max="100" step="0.5" value="0" />
+    <span id="explode-pct">0%</span>
+    <button class="btn" id="btn-replay-buildup" title="Watch the full board build up layer by layer">Replay Build-Up</button>
+    <button class="btn" id="btn-collapse" title="Re-assemble board">Assemble</button>
   </div>
 
   <aside class="sidebar" id="sidebar">
@@ -337,7 +390,7 @@
         <button class="btn danger" id="btn-clear">Clear All</button>
       </div>
       <div class="tip">
-        <b>Controls:</b> Drag an infrastructure onto any Martian terrain dish, or click a card then click a hex. Drag placed pieces to relocate them. <b>Left-drag</b> to orbit, <b>scroll</b> to zoom, <b>right-drag</b> to pan, <b>Space</b> for Auto Pan.
+        <b>Controls:</b> Drag an infrastructure onto any Martian terrain dish, or click a card then click a hex. Drag placed pieces to relocate them. <b>Left-drag</b> to orbit, <b>scroll</b> to zoom, <b>right-drag</b> to pan, <b>Space</b> for Auto Pan, <b>E</b> for Explode View.
       </div>
     </div>
   </aside>
@@ -741,6 +794,66 @@
     dracoLoader.setDecoderPath('https://www.gstatic.com/draco/versioned/decoders/1.5.7/');
     gltfLoader.setDRACOLoader(dracoLoader);
     let floorMeshRef = null;
+
+    // Exploded View registry (populated when board_baked.glb loads!)
+    const explodableParts = []; // { obj, basePos, radial, dy, t0, t1 }
+    const guideLinesGroup = new THREE.Group();
+    const guideLineMat = new THREE.LineBasicMaterial({
+      color: 0x89c4f4,
+      transparent: true,
+      opacity: 0.0,
+      depthWrite: false,
+    });
+    scene.add(guideLinesGroup);
+    const guideSegments = []; // { line, topFn, botFn }
+
+    function registerExplodablePart(ch) {
+      const name = ch.name || '';
+      const basePos = ch.position.clone();
+      let radial = 0.0, dy = 0.0, t0 = 0.0, t1 = 1.0;
+
+      if (name.startsWith('Exp_Leg_')) {
+        radial = 0.22; dy = -0.14; t0 = 0.00; t1 = 0.36;
+      } else if (name.startsWith('Exp_Frame_')) {
+        radial = 0.22; dy = 0.0; t0 = 0.06; t1 = 0.48;
+      } else if (name.startsWith('Exp_Bolt_')) {
+        radial = 0.22; dy = 0.068; t0 = 0.18; t1 = 0.56;
+      } else if (name.startsWith('Exp_Terrain_')) {
+        radial = 0.24; dy = 0.145; t0 = 0.26; t1 = 0.72;
+      } else if (name === 'Exp_Hub_Tower') {
+        radial = 0.0; dy = 0.145; t0 = 0.28; t1 = 0.72;
+      } else if (name.startsWith('Exp_Marker_')) {
+        radial = 0.24; dy = 0.245; t0 = 0.46; t1 = 0.86;
+      } else if (name.includes('Pillar')) {
+        radial = 0.36; dy = 0.265; t0 = 0.52; t1 = 0.90;
+      } else if (name.includes('Sphere')) {
+        radial = 0.0; dy = 0.355; t0 = 0.62; t1 = 1.00;
+      } else {
+        return;
+      }
+      explodableParts.push({ obj: ch, basePos, radial, dy, t0, t1 });
+    }
+
+    function buildAssemblyGuideLines() {
+      // Subtle CAD-style vertical guide lines on the Central Hub stack & 6 Corner Leg->Bolt stacks
+      const spherePart = explodableParts.find(p => p.obj.name.includes('Sphere'));
+      const centerFrame = explodableParts.find(p => p.obj.name === 'Exp_Frame_0_0');
+      if (spherePart && centerFrame) {
+        addGuidePair(centerFrame.obj, spherePart.obj);
+      }
+      for (const leg of explodableParts.filter(p => p.obj.name.startsWith('Exp_Leg_'))) {
+        const suffix = leg.obj.name.replace('Exp_Leg_', '');
+        const bolt = explodableParts.find(p => p.obj.name === 'Exp_Bolt_' + suffix);
+        if (bolt) addGuidePair(leg.obj, bolt.obj);
+      }
+    }
+
+    function addGuidePair(botObj, topObj) {
+      const geo = new THREE.BufferGeometry().setFromPoints([botObj.position.clone(), topObj.position.clone()]);
+      const line = new THREE.Line(geo, guideLineMat);
+      guideLinesGroup.add(line);
+      guideSegments.push({ line, botObj, topObj });
+    }
     const infraTemplates = new Map();
     const placedMap = new Map(); // tile.key -> { group, tile, infraId, colorId, rotY, animT }
     const placedGroup = new THREE.Group();
@@ -814,9 +927,14 @@
                 flatShading: isSphere,
               });
             }
+            // Register every physical part for animated Exploded View
+            if (!ch.name.includes('Floor') && ch.name !== 'Circle') {
+              registerExplodablePart(ch);
+            }
           }
         });
         scene.add(boardRoot);
+        buildAssemblyGuideLines();
 
         for (let i = 0; i < INFRA_DEFS.length; i++) {
           const def = INFRA_DEFS[i];
@@ -980,6 +1098,7 @@
     function startDrag(mode, infraId, colorObj, fromEntry = null) {
       if (!infraTemplates.has(infraId)) return;
       if (autoPanActive) setAutoPan(false);
+      if (explodeProgress > 0.01 || explodeTarget > 0.01) setExplodeState(false);
       if (dragging && dragging.ghost) scene.remove(dragging.ghost);
       const ghost = instantiateInfra(infraId, colorObj.hex, true);
       ghost.visible = false;
@@ -1273,7 +1392,130 @@
       } else if (ev.code === 'Space' && !ev.repeat) {
         ev.preventDefault();
         setAutoPan(!autoPanActive);
+      } else if ((ev.key === 'e' || ev.key === 'E') && !ev.repeat) {
+        setExplodeState(explodeTarget < 0.5);
       }
+    });
+
+    // ============================================================
+    // 5B. ANIMATED EXPLODED VIEW & LAYER-BY-LAYER BUILD-UP
+    // ============================================================
+    let explodeProgress = 0.0;  // 0 = fully assembled, 1 = fully exploded
+    let explodeTarget = 0.0;
+    let explodeScrubbing = false;
+    const EXPLODE_DURATION = 3.2; // seconds for full staggered sequence
+
+    const explodeBtn = document.getElementById('btn-explode');
+    const explodeBar = document.getElementById('explode-bar');
+    const explodeSlider = document.getElementById('explode-slider');
+    const explodePct = document.getElementById('explode-pct');
+    const explodeStageText = document.getElementById('explode-stage-text');
+
+    function smoothWindow(p, t0, t1) {
+      const x = Math.max(0, Math.min(1, (p - t0) / Math.max(0.0001, t1 - t0)));
+      return x * x * (3 - 2 * x);
+    }
+
+    function getStageLabel(p) {
+      if (p < 0.03) return 'Fully Assembled Board';
+      if (p < 0.25) return 'Layer 1–2: Support Legs & 19 Interlocking Frames';
+      if (p < 0.52) return 'Layer 3–4: M6 Corner Bolts, 18 Terrains & Hub Tower';
+      if (p < 0.78) return 'Layer 5: 18 Resource Markers & 3 Hub Pillars';
+      if (p < 0.97) return 'Layer 6: Geodesic Sphere & Infrastructures';
+      return 'Full Exploded View (67 Parts)';
+    }
+
+    function applyExplodeProgress(p) {
+      for (const part of explodableParts) {
+        const k = smoothWindow(p, part.t0, part.t1);
+        part.obj.position.set(
+          part.basePos.x * (1.0 + part.radial * k),
+          part.basePos.y + part.dy * k,
+          part.basePos.z * (1.0 + part.radial * k)
+        );
+      }
+
+      // Move placed player infrastructures smoothly with their terrain hex + extra vertical lift!
+      const kInfra = smoothWindow(p, 0.62, 1.00);
+      const kRad = smoothWindow(p, 0.26, 0.72);
+      for (const entry of placedMap.values()) {
+        if (entry.animT >= 1.0) {
+          entry.group.position.set(
+            entry.tile.pos.x * (1.0 + 0.24 * kRad),
+            entry.tile.pos.y + 0.32 * kInfra,
+            entry.tile.pos.z * (1.0 + 0.24 * kRad)
+          );
+        }
+      }
+
+      // Fade dynamic dish shadows & selection ring cleanly when exploded
+      shadowCatchMat.opacity = 0.28 * Math.max(0, 1.0 - p * 4.0);
+      if (selectedEntry && p > 0.04) selRing.visible = false;
+      else if (selectedEntry && p <= 0.04) selRing.visible = true;
+
+      // Update subtle glowing vertical assembly guide lines
+      guideLineMat.opacity = Math.max(0, Math.min(0.42, (p - 0.08) * 0.55));
+      if (guideLineMat.opacity > 0.005) {
+        for (const seg of guideSegments) {
+          const posAttr = seg.line.geometry.attributes.position;
+          posAttr.setXYZ(0, seg.botObj.position.x, seg.botObj.position.y, seg.botObj.position.z);
+          posAttr.setXYZ(1, seg.topObj.position.x, seg.topObj.position.y, seg.topObj.position.z);
+          posAttr.needsUpdate = true;
+        }
+      }
+
+      // Update HUD scrubber & stage description
+      explodeSlider.value = (p * 100).toFixed(1);
+      explodePct.textContent = `${Math.round(p * 100)}%`;
+      explodeStageText.textContent = getStageLabel(p);
+    }
+
+    function setExplodeState(exploded) {
+      explodeScrubbing = false;
+      explodeTarget = exploded ? 1.0 : 0.0;
+      explodeBtn.classList.toggle('active', exploded);
+      explodeBtn.textContent = exploded ? 'Assemble Board' : 'Explode View';
+      explodeBar.classList.toggle('visible', exploded || explodeProgress > 0.02);
+
+      // Gently step camera back if close so the entire 6-layer vertical stack fits gracefully in frame
+      if (exploded && !autoPanActive && camera.position.distanceTo(controls.target) < 1.75) {
+        camAnim = {
+          startPos: camera.position.clone(),
+          endPos: new THREE.Vector3(-0.22, 0.86, 1.66),
+          startTgt: controls.target.clone(),
+          endTgt: new THREE.Vector3(0.0, 0.21, 0.0),
+          t: 0,
+        };
+      }
+    }
+
+    explodeBtn.addEventListener('click', () => {
+      setExplodeState(explodeTarget < 0.5);
+    });
+
+    document.getElementById('btn-collapse').addEventListener('click', () => {
+      setExplodeState(false);
+    });
+
+    document.getElementById('btn-replay-buildup').addEventListener('click', () => {
+      // Snap to 100% exploded, then play smooth reverse build-up animation down to 0%!
+      explodeScrubbing = false;
+      explodeProgress = 1.0;
+      applyExplodeProgress(1.0);
+      explodeTarget = 0.0;
+      explodeBtn.classList.remove('active');
+      explodeBtn.textContent = 'Explode View';
+      explodeBar.classList.add('visible');
+    });
+
+    explodeSlider.addEventListener('input', () => {
+      explodeScrubbing = true;
+      explodeProgress = parseFloat(explodeSlider.value) / 100.0;
+      explodeTarget = explodeProgress;
+      applyExplodeProgress(explodeProgress);
+      const isExp = explodeProgress > 0.5;
+      explodeBtn.classList.toggle('active', isExp);
+      explodeBtn.textContent = isExp ? 'Assemble Board' : 'Explode View';
     });
 
     // Camera Presets & Cinematic Auto Pan Fly-Around Tour
@@ -1390,6 +1632,19 @@
         autoPanTargetCurve.getPointAt(autoPanU, _tmpTgt);
         camera.position.lerp(_tmpPos, smoothRate);
         controls.target.lerp(_tmpTgt, smoothRate);
+      }
+
+      // Smooth animated Exploded View / Build-Up progression
+      if (!explodeScrubbing && Math.abs(explodeTarget - explodeProgress) > 0.0005) {
+        const dir = explodeTarget > explodeProgress ? 1 : -1;
+        explodeProgress += dir * (dt / EXPLODE_DURATION);
+        if ((dir > 0 && explodeProgress >= explodeTarget) || (dir < 0 && explodeProgress <= explodeTarget)) {
+          explodeProgress = explodeTarget;
+          if (explodeProgress <= 0.001) {
+            explodeBar.classList.remove('visible');
+          }
+        }
+        applyExplodeProgress(explodeProgress);
       }
 
       // Crisp drop-in bounce animation for newly placed pieces
