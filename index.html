@@ -144,20 +144,42 @@
       font-size: 11px; font-weight: 600; line-height: 1.1; color: #e8ecf2;
     }
 
-    /* 4 Draggable Infrastructure Cards */
+    /* 5 Draggable Piece Cards (4 Infrastructures + Astronaut Player Figure) */
     .infra-grid {
-      display: grid; grid-template-columns: repeat(2, 1fr); gap: 9px;
+      display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px;
     }
     .infra-card {
       background: var(--bg-card);
       border: 1.5px solid var(--border);
       border-radius: 12px;
-      padding: 8px;
-      display: flex; flex-direction: column; align-items: center; gap: 6px;
+      padding: 7px;
+      display: flex; flex-direction: column; align-items: center; gap: 5px;
       cursor: grab;
       transition: all 0.16s ease;
       position: relative;
       touch-action: none;
+    }
+    .infra-card.wide {
+      grid-column: 1 / -1;
+      flex-direction: row;
+      align-items: center;
+      gap: 10px;
+      padding: 7px 10px;
+    }
+    .infra-card.wide .infra-thumb-wrap {
+      width: 78px;
+      height: 58px;
+      flex-shrink: 0;
+    }
+    .infra-meta {
+      display: flex; flex-direction: column; align-items: center; gap: 2px;
+    }
+    .infra-card.wide .infra-meta {
+      align-items: flex-start;
+    }
+    .infra-card.wide .infra-name,
+    .infra-card.wide .infra-hint {
+      text-align: left;
     }
     .infra-card:hover {
       background: var(--bg-card-hover);
@@ -172,7 +194,7 @@
       box-shadow: 0 0 0 2px var(--accent-glow);
     }
     .infra-thumb-wrap {
-      width: 100%; height: 78px;
+      width: 100%; height: 68px;
       border-radius: 8px;
       overflow: hidden;
       background: radial-gradient(circle at 50% 45%, rgba(255,255,255,0.14), rgba(0,0,0,0.25));
@@ -473,7 +495,7 @@
 
     <div>
       <div class="sec-title">
-        <span>2. Drag Infrastructure to Terrain</span>
+        <span>2. Drag Pieces to Terrain</span>
       </div>
       <div class="infra-grid" id="infra-grid"></div>
     </div>
@@ -501,7 +523,7 @@
         <button class="btn danger" id="btn-clear">Clear All</button>
       </div>
       <div class="tip">
-        <b>Controls:</b> Drag an infrastructure onto any Martian terrain dish, or click a card then click a hex. Drag placed pieces to relocate them. <b>Left-drag</b> to orbit, <b>scroll</b> to zoom, <b>right-drag</b> to pan, <b>Space</b> for Auto Pan, <b>E</b> for Explode View.
+        <b>Controls:</b> Drag an infrastructure or astronaut onto any Martian terrain dish, or click a card then click a hex. Drag placed pieces to relocate them. <b>Left-drag</b> to orbit, <b>scroll</b> to zoom, <b>right-drag</b> to pan, <b>Space</b> for Auto Pan, <b>E</b> for Explode View.
       </div>
     </div>
   </aside>
@@ -538,6 +560,7 @@
       { id: 'power_tower',    name: 'Power Tower Station', file: './power_tower.glb',    icon: './power_tower.png',    hint: 'Energy Generator',    printFile: '05_Infrastructures/Power_Tower_Station.3mf (.stl)', dims: '57.3 × 57.3 × 94.4 mm' },
       { id: 'mars_excavator', name: 'Mars Excavator',      file: './mars_excavator.glb', icon: './mars_excavator.png', hint: 'Regolith Miner',      printFile: '05_Infrastructures/Mars_Excavator.3mf (.stl)', dims: '155.8 × 79.2 × 62.2 mm' },
       { id: 'biodome',        name: 'Biodome',             file: './biodome.glb',        icon: './biodome.png',        hint: '80mm Habitat Dome',   printFile: '05_Infrastructures/Biodome_Observation_Dome.3mf (.stl)', dims: '80.0 × 80.0 × 36.0 mm' },
+      { id: 'astronaut',      name: 'Astronaut',           file: './astronaut.glb',      icon: './astronaut.png',      hint: 'Player Figure · Fits Any Tile', badge: '3D Printed Player Figure', wide: true, printFile: '06_Player_Figures/Astronaut_Player_Figure.3mf (.stl)', dims: '52.8 × 42.3 × 74.2 mm' },
     ];
 
     // Exact flat-top 19-hex grid coordinates matching Blender (Three.js Y-up: x=xb, y=zb, z=-yb)
@@ -1418,15 +1441,17 @@
       infraGrid.innerHTML = '';
       for (const def of INFRA_DEFS) {
         const card = document.createElement('div');
-        card.className = 'infra-card' + (armedInfraId === def.id ? ' armed' : '');
+        card.className = 'infra-card' + (def.wide ? ' wide' : '') + (armedInfraId === def.id ? ' armed' : '');
         card.dataset.infraId = def.id;
         card.innerHTML = `
           <div class="infra-thumb-wrap">
             <img src="${def.icon}" alt="${def.name}" draggable="false" />
             <div class="infra-color-pill" style="background:${activeColor.hex}"></div>
           </div>
-          <div class="infra-name">${def.name}</div>
-          <div class="infra-hint">${def.hint}</div>
+          <div class="infra-meta">
+            <div class="infra-name">${def.name}</div>
+            <div class="infra-hint">${def.hint}</div>
+          </div>
         `;
 
         // Pointer-based drag from palette straight onto 3D board!
@@ -1564,7 +1589,7 @@
         return {
           obj: entry.group,
           meta: {
-            badge: '3D Printed Infrastructure',
+            badge: def.badge || '3D Printed Infrastructure',
             badgeClass: '',
             title: def.name,
             file: def.printFile,
@@ -1699,13 +1724,16 @@
       for (const e of Array.from(placedMap.values())) removeEntry(e);
       const demoSpecs = [
         { key: '0,-2',  infra: 'miswe_rover',    color: 5, rot: 0.4 },  // Pastel Blue
+        { key: '-1,-1', infra: 'astronaut',      color: 0, rot: 0.3 },  // Pastel Red Astronaut
         { key: '-2,0',  infra: 'biodome',        color: 0, rot: 0.8 },  // Pastel Red
+        { key: '0,-1',  infra: 'astronaut',      color: 4, rot: -0.2 }, // Pastel Purple Astronaut
         { key: '1,-2',  infra: 'power_tower',    color: 3, rot: 0.2 },  // Pastel Yellow
         { key: '-1,0',  infra: 'mars_excavator', color: 4, rot: -0.5 }, // Pastel Purple
         { key: '1,-1',  infra: 'power_tower',    color: 5, rot: 1.0 },  // Pastel Blue
         { key: '2,-1',  infra: 'biodome',        color: 2, rot: 0.0 },  // Pastel Green
         { key: '-1,1',  infra: 'miswe_rover',    color: 1, rot: 1.2 },  // Pastel Orange
         { key: '1,0',   infra: 'mars_excavator', color: 3, rot: 0.7 },  // Pastel Yellow
+        { key: '1,1',   infra: 'astronaut',      color: 5, rot: -0.4 }, // Pastel Blue Astronaut
         { key: '-1,2',  infra: 'power_tower',    color: 2, rot: -0.4 }, // Pastel Green
         { key: '0,2',   infra: 'biodome',        color: 4, rot: 0.3 },  // Pastel Purple
       ];
