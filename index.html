@@ -1,0 +1,1349 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sky Republic - Settlement on Mars</title>
+  <style>
+    :root {
+      --bg-panel: rgba(18, 22, 30, 0.84);
+      --bg-card: rgba(255, 255, 255, 0.06);
+      --bg-card-hover: rgba(255, 255, 255, 0.13);
+      --border: rgba(255, 255, 255, 0.12);
+      --text-main: #f3f5f8;
+      --text-muted: #9aa5b6;
+      --accent: #f29d6b;
+      --accent-glow: rgba(242, 157, 107, 0.35);
+      --radius: 14px;
+    }
+    * { box-sizing: border-box; user-select: none; -webkit-user-select: none; }
+    html, body {
+      margin: 0; padding: 0; width: 100%; height: 100%;
+      overflow: hidden;
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      background: #1b1e24;
+      color: var(--text-main);
+    }
+    #canvas-wrap {
+      position: fixed; inset: 0;
+      touch-action: none;
+    }
+    canvas { display: block; width: 100%; height: 100%; }
+
+    /* Top Header Bar */
+    .topbar {
+      position: fixed; top: 14px; left: 16px; right: 16px;
+      display: flex; align-items: center; justify-content: space-between;
+      pointer-events: none; z-index: 20; gap: 12px;
+    }
+    .brand {
+      pointer-events: auto;
+      display: flex; align-items: center; gap: 12px;
+      background: var(--bg-panel);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 10px 16px;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.32);
+    }
+    .brand-dot {
+      width: 34px; height: 34px; border-radius: 10px;
+      background: linear-gradient(135deg, #e77c52 0%, #c84b31 55%, #5c2824 100%);
+      display: grid; place-items: center;
+      font-weight: 800; font-size: 15px; color: #fff;
+      box-shadow: 0 4px 12px rgba(231, 124, 82, 0.4);
+      flex-shrink: 0;
+    }
+    .brand h1 {
+      margin: 0; font-size: 16px; font-weight: 700; letter-spacing: 0.3px;
+      line-height: 1.15;
+    }
+    .brand .sub {
+      font-size: 11.5px; color: var(--text-muted); margin-top: 2px;
+    }
+
+    .cam-bar {
+      pointer-events: auto;
+      display: flex; align-items: center; gap: 6px;
+      background: var(--bg-panel);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 6px;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.28);
+    }
+    .btn {
+      background: var(--bg-card);
+      color: var(--text-main);
+      border: 1px solid transparent;
+      border-radius: 9px;
+      padding: 7px 11px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.16s ease;
+      white-space: nowrap;
+    }
+    .btn:hover { background: var(--bg-card-hover); border-color: rgba(255,255,255,0.18); }
+    .btn.active { background: rgba(242, 157, 107, 0.22); border-color: var(--accent); color: #ffd4ba; }
+    .btn.danger:hover { background: rgba(239, 83, 80, 0.25); border-color: #ef5350; color: #ffb4b2; }
+
+    /* Left Palette Sidebar */
+    .sidebar {
+      position: fixed; top: 82px; left: 16px; bottom: 16px;
+      width: 288px;
+      background: var(--bg-panel);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px;
+      display: flex; flex-direction: column; gap: 14px;
+      overflow-y: auto;
+      z-index: 15;
+      box-shadow: 0 16px 40px rgba(0,0,0,0.36);
+      transition: transform 0.24s ease, opacity 0.24s ease;
+    }
+    .sidebar.hidden { transform: translateX(-320px); opacity: 0; pointer-events: none; }
+
+    .sec-title {
+      font-size: 11px; font-weight: 700; text-transform: uppercase;
+      letter-spacing: 0.9px; color: var(--text-muted);
+      margin-bottom: 8px;
+      display: flex; justify-content: space-between; align-items: center;
+    }
+
+    /* 6 Pastel Colors Grid */
+    .color-grid {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px;
+    }
+    .swatch {
+      display: flex; align-items: center; gap: 7px;
+      padding: 7px 8px;
+      border-radius: 10px;
+      background: var(--bg-card);
+      border: 1.5px solid transparent;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .swatch:hover { background: var(--bg-card-hover); transform: translateY(-1px); }
+    .swatch.active {
+      border-color: #fff;
+      background: rgba(255,255,255,0.14);
+      box-shadow: 0 0 0 2px rgba(255,255,255,0.12);
+    }
+    .swatch-dot {
+      width: 18px; height: 18px; border-radius: 50%;
+      flex-shrink: 0;
+      border: 1.5px solid rgba(0,0,0,0.22);
+      box-shadow: inset 0 2px 3px rgba(255,255,255,0.45);
+    }
+    .swatch span {
+      font-size: 11px; font-weight: 600; line-height: 1.1; color: #e8ecf2;
+    }
+
+    /* 4 Draggable Infrastructure Cards */
+    .infra-grid {
+      display: grid; grid-template-columns: repeat(2, 1fr); gap: 9px;
+    }
+    .infra-card {
+      background: var(--bg-card);
+      border: 1.5px solid var(--border);
+      border-radius: 12px;
+      padding: 8px;
+      display: flex; flex-direction: column; align-items: center; gap: 6px;
+      cursor: grab;
+      transition: all 0.16s ease;
+      position: relative;
+      touch-action: none;
+    }
+    .infra-card:hover {
+      background: var(--bg-card-hover);
+      border-color: var(--accent);
+      transform: translateY(-2px);
+      box-shadow: 0 8px 18px rgba(0,0,0,0.28);
+    }
+    .infra-card:active { cursor: grabbing; }
+    .infra-card.armed {
+      border-color: var(--accent);
+      background: rgba(242, 157, 107, 0.16);
+      box-shadow: 0 0 0 2px var(--accent-glow);
+    }
+    .infra-thumb-wrap {
+      width: 100%; height: 78px;
+      border-radius: 8px;
+      overflow: hidden;
+      background: radial-gradient(circle at 50% 45%, rgba(255,255,255,0.14), rgba(0,0,0,0.25));
+      display: grid; place-items: center;
+      position: relative;
+    }
+    .infra-thumb-wrap img {
+      width: 100%; height: 100%; object-fit: cover; pointer-events: none;
+    }
+    .infra-color-pill {
+      position: absolute; top: 5px; right: 5px;
+      width: 12px; height: 12px; border-radius: 50%;
+      border: 1.5px solid rgba(255,255,255,0.85);
+      box-shadow: 0 1px 4px rgba(0,0,0,0.4);
+    }
+    .infra-name {
+      font-size: 12px; font-weight: 700; text-align: center; line-height: 1.2;
+    }
+    .infra-hint {
+      font-size: 10.5px; color: var(--text-muted); text-align: center;
+    }
+
+    /* Selection Inspector Box */
+    .inspector {
+      background: rgba(255,255,255,0.05);
+      border: 1px solid var(--border);
+      border-radius: 11px;
+      padding: 10px 11px;
+      display: flex; flex-direction: column; gap: 8px;
+    }
+    .inspector-row {
+      display: flex; align-items: center; justify-content: space-between; gap: 6px;
+    }
+    .inspector-info {
+      font-size: 12px; font-weight: 600;
+    }
+    .inspector-sub {
+      font-size: 11px; color: var(--text-muted);
+    }
+    .btn-row { display: flex; gap: 6px; flex-wrap: wrap; }
+    .btn-row .btn { flex: 1; text-align: center; }
+
+    /* Footer Stats & Tips */
+    .stats-bar {
+      margin-top: auto;
+      padding-top: 8px;
+      border-top: 1px solid var(--border);
+      display: flex; flex-direction: column; gap: 8px;
+    }
+    .tip {
+      font-size: 11px; color: var(--text-muted); line-height: 1.45;
+    }
+    .tip b { color: #e2e8f0; }
+
+    /* Floating Hex Tooltip during Drag/Hover */
+    #hex-tooltip {
+      position: fixed;
+      pointer-events: none;
+      z-index: 30;
+      background: rgba(15, 19, 26, 0.90);
+      border: 1px solid rgba(255,255,255,0.18);
+      border-radius: 9px;
+      padding: 6px 10px;
+      font-size: 12px;
+      font-weight: 600;
+      color: #fff;
+      box-shadow: 0 8px 20px rgba(0,0,0,0.4);
+      transform: translate(14px, -18px);
+      display: none;
+      white-space: nowrap;
+    }
+
+    /* Loading Overlay */
+    #loader {
+      position: fixed; inset: 0; z-index: 100;
+      background: radial-gradient(circle at 50% 40%, #242936, #12151c);
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px;
+      transition: opacity 0.4s ease;
+    }
+    #loader.done { opacity: 0; pointer-events: none; }
+    .spinner {
+      width: 44px; height: 44px; border-radius: 50%;
+      border: 3.5px solid rgba(255,255,255,0.12);
+      border-top-color: var(--accent);
+      animation: spin 0.85s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    #loader-text { font-size: 14px; color: #d5dce6; font-weight: 600; }
+    #loader-sub  { font-size: 12px; color: var(--text-muted); }
+
+    @media (max-width: 760px) {
+      .sidebar { width: 250px; }
+      .cam-bar .hide-sm { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <div id="loader">
+    <div class="spinner"></div>
+    <div id="loader-text">Loading Sky Republic - Settlement on Mars...</div>
+    <div id="loader-sub">Preparing Cycles-baked board, playroom HDRI & 3D infrastructures</div>
+  </div>
+
+  <div id="canvas-wrap"></div>
+  <div id="hex-tooltip"></div>
+
+  <div class="topbar">
+    <div class="brand">
+      <div class="brand-dot">SR</div>
+      <div>
+        <h1>Sky Republic - Settlement on Mars</h1>
+        <div class="sub">Interactive 3D Cycles-Baked Board & Infrastructure Planner</div>
+      </div>
+    </div>
+    <div class="cam-bar">
+      <button class="btn active" data-cam="hero">Hero View</button>
+      <button class="btn" data-cam="top">Top-Down</button>
+      <button class="btn hide-sm" data-cam="hub">Central Hub</button>
+      <button class="btn hide-sm" data-cam="side">Low Angle</button>
+      <button class="btn" id="btn-toggle-floor" title="Toggle Playroom Floor">Floor: Off</button>
+      <button class="btn" id="btn-toggle-ui" title="Toggle Sidebar">Hide UI</button>
+    </div>
+  </div>
+
+  <aside class="sidebar" id="sidebar">
+    <div>
+      <div class="sec-title">
+        <span>1. Choose Player Color (6)</span>
+        <span id="active-color-label" style="color:#ffd4ba; text-transform:none;">Pastel Blue</span>
+      </div>
+      <div class="color-grid" id="color-grid"></div>
+    </div>
+
+    <div>
+      <div class="sec-title">
+        <span>2. Drag Infrastructure to Terrain</span>
+      </div>
+      <div class="infra-grid" id="infra-grid"></div>
+    </div>
+
+    <div class="inspector" id="inspector">
+      <div class="inspector-row">
+        <div>
+          <div class="inspector-info" id="sel-title">No piece selected</div>
+          <div class="inspector-sub" id="sel-sub">Drag from palette or click a placed piece</div>
+        </div>
+      </div>
+      <div class="btn-row">
+        <button class="btn" id="btn-rotate" disabled>Rotate 60° (R)</button>
+        <button class="btn danger" id="btn-delete" disabled>Remove (Del)</button>
+      </div>
+    </div>
+
+    <div class="stats-bar">
+      <div class="sec-title" style="margin-bottom:2px;">
+        <span>Board Status</span>
+        <span id="placed-count" style="color:#ffd4ba;">0 / 18 Terrains</span>
+      </div>
+      <div class="btn-row">
+        <button class="btn" id="btn-demo">Demo Layout</button>
+        <button class="btn danger" id="btn-clear">Clear All</button>
+      </div>
+      <div class="tip">
+        <b>Controls:</b> Drag an infrastructure onto any Martian terrain dish, or click a card then click a hex. Drag placed pieces to relocate them. <b>Left-drag</b> to orbit, <b>scroll</b> to zoom, <b>right-drag</b> to pan.
+      </div>
+    </div>
+  </aside>
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+      }
+    }
+  </script>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+    import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+    import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
+
+    // ============================================================
+    // 1. GAME DATA: 6 PASTEL COLORS, 4 INFRASTRUCTURES, 18 TERRAINS
+    // ============================================================
+    const PASTEL_COLORS = [
+      { id: 'pastel-red',    name: 'Pastel Red',    short: 'Red',    hex: '#F28B82' },
+      { id: 'pastel-orange', name: 'Pastel Orange', short: 'Orange', hex: '#FFB870' },
+      { id: 'pastel-green',  name: 'Pastel Green',  short: 'Green',  hex: '#8AD69B' },
+      { id: 'pastel-yellow', name: 'Pastel Yellow', short: 'Yellow', hex: '#FDE178' },
+      { id: 'pastel-purple', name: 'Pastel Purple', short: 'Purple', hex: '#B798E8' },
+      { id: 'pastel-blue',   name: 'Pastel Blue',   short: 'Blue',   hex: '#89C4F4' },
+    ];
+
+    const INFRA_DEFS = [
+      { id: 'miswe_rover',    name: 'MISWE Rover',         file: './miswe_rover.glb',    icon: './miswe_rover.png',    hint: '6-Wheel Exploration' },
+      { id: 'power_tower',    name: 'Power Tower Station', file: './power_tower.glb',    icon: './power_tower.png',    hint: 'Energy Generator' },
+      { id: 'mars_excavator', name: 'Mars Excavator',      file: './mars_excavator.glb', icon: './mars_excavator.png', hint: 'Regolith Miner' },
+      { id: 'biodome',        name: 'Biodome',             file: './biodome.glb',        icon: './biodome.png',        hint: '80mm Habitat Dome' },
+    ];
+
+    // Exact flat-top 19-hex grid coordinates matching Blender (Three.js Y-up: x=xb, y=zb, z=-yb)
+    const HEX_D = 0.1842;
+    const DISH_Y = 0.09245; // Exact floor of the 80mm circular dish inside every terrain hex
+
+    const TERRAIN_TILES = [
+      { q:  0, r: -2, type: 'Ore',   num: 2 },
+      { q: -1, r: -1, type: 'Bio',   num: 2 },
+      { q:  1, r: -2, type: 'Power', num: 2 },
+      { q: -2, r:  0, type: 'Water', num: 2 },
+      { q:  2, r: -2, type: 'Water', num: 2 },
+      { q:  0, r: -1, type: 'Power', num: 3 },
+      { q: -1, r:  0, type: 'Ore',   num: 3 },
+      { q:  1, r: -1, type: 'Ore',   num: 3 },
+      { q: -2, r:  1, type: 'Power', num: 2 },
+      { q:  2, r: -1, type: 'Bio',   num: 2 },
+      { q: -1, r:  1, type: 'Power', num: 3 },
+      { q:  1, r:  0, type: 'Power', num: 3 },
+      { q:  0, r:  1, type: 'Bio',   num: 3 },
+      { q: -2, r:  2, type: 'Ore',   num: 2 },
+      { q:  2, r:  0, type: 'Ore',   num: 2 },
+      { q: -1, r:  2, type: 'Bio',   num: 2 },
+      { q:  1, r:  1, type: 'Power', num: 2 },
+      { q:  0, r:  2, type: 'Water', num: 2 },
+    ].map((t, idx) => {
+      const xb = HEX_D * (Math.sqrt(3) / 2) * t.q;
+      const yb = HEX_D * (t.r + t.q / 2);
+      return {
+        ...t,
+        key: `${t.q},${t.r}`,
+        index: idx,
+        pos: new THREE.Vector3(xb, DISH_Y, -yb),
+      };
+    });
+
+    // ============================================================
+    // 2. THREE.JS SCENE, RENDERER, PLAYROOM HDRI ENV & SHADOWS
+    // ============================================================
+    const wrap = document.getElementById('canvas-wrap');
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.02;
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    wrap.appendChild(renderer.domElement);
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color('#04060d');
+
+    const camera = new THREE.PerspectiveCamera(40, window.innerWidth / window.innerHeight, 0.02, 80);
+    camera.position.set(-0.10, 0.62, 1.08);
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.065;
+    controls.target.set(0, 0.10, 0.01);
+    controls.minDistance = 0.28;
+    controls.maxDistance = 2.6;
+    controls.maxPolarAngle = Math.PI * 0.62;
+    controls.update();
+
+    // ============================================================
+    // 2B. DEEP SPACE NEBULA SKYBOX + FLICKERING STARFIELD + STARDUST
+    // ============================================================
+    const nebulaUniforms = { uTime: { value: 0 } };
+    const nebulaGeo = new THREE.SphereGeometry(32, 48, 32);
+    const nebulaMat = new THREE.ShaderMaterial({
+      side: THREE.BackSide,
+      depthWrite: false,
+      uniforms: nebulaUniforms,
+      vertexShader: `
+        varying vec3 vDir;
+        void main() {
+          vDir = normalize(position);
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        }
+      `,
+      fragmentShader: `
+        varying vec3 vDir;
+        uniform float uTime;
+        float hash(vec3 p) {
+          p = fract(p * 0.3183099 + 0.1);
+          p *= 17.0;
+          return fract(p.x * p.y * p.z * (p.x + p.y + p.z));
+        }
+        float noise(vec3 x) {
+          vec3 i = floor(x);
+          vec3 f = fract(x);
+          f = f * f * (3.0 - 2.0 * f);
+          return mix(
+            mix(mix(hash(i + vec3(0,0,0)), hash(i + vec3(1,0,0)), f.x),
+                mix(hash(i + vec3(0,1,0)), hash(i + vec3(1,1,0)), f.x), f.y),
+            mix(mix(hash(i + vec3(0,0,1)), hash(i + vec3(1,0,1)), f.x),
+                mix(hash(i + vec3(0,1,1)), hash(i + vec3(1,1,1)), f.x), f.y),
+            f.z
+          );
+        }
+        float fbm(vec3 p) {
+          float v = 0.0; float a = 0.5;
+          for (int i = 0; i < 4; i++) {
+            v += a * noise(p);
+            p = p * 2.05 + vec3(1.7, 9.2, 3.4);
+            a *= 0.5;
+          }
+          return v;
+        }
+        void main() {
+          vec3 d = normalize(vDir);
+          // Deep obsidian space base
+          vec3 col = vec3(0.012, 0.016, 0.032);
+          // Tilted Milky Way galactic band
+          float band = exp(-pow((d.y * 0.85 + d.x * 0.35 + d.z * 0.25) * 2.6, 2.0));
+          float n1 = fbm(d * 3.2 + vec3(0.0, 0.0, uTime * 0.004));
+          float n2 = fbm(d * 6.5 - vec3(2.1, 1.3, 0.0));
+          // Deep cosmic indigo-blue nebula wisps
+          col += vec3(0.04, 0.07, 0.17) * band * smoothstep(0.32, 0.78, n1);
+          // Subtle violet & distant Martian amber stardust clouds
+          col += vec3(0.09, 0.04, 0.15) * smoothstep(0.48, 0.85, n1 * n2 * 1.45);
+          col += vec3(0.11, 0.045, 0.03) * band * smoothstep(0.55, 0.88, n2) * 0.55;
+          gl_FragColor = vec4(col, 1.0);
+        }
+      `,
+    });
+    const nebulaDome = new THREE.Mesh(nebulaGeo, nebulaMat);
+    scene.add(nebulaDome);
+
+    // 4,200 animated twinkling/flickering stars surrounding the board in 360°
+    const STAR_COUNT = 4200;
+    const starPositions = new Float32Array(STAR_COUNT * 3);
+    const starColors = new Float32Array(STAR_COUNT * 3);
+    const starSizes = new Float32Array(STAR_COUNT);
+    const starPhases = new Float32Array(STAR_COUNT);
+    const starSpeeds = new Float32Array(STAR_COUNT);
+
+    const starPalette = [
+      new THREE.Color('#ffffff'),
+      new THREE.Color('#cfe4ff'),
+      new THREE.Color('#a6cbff'),
+      new THREE.Color('#fff2d1'),
+      new THREE.Color('#ffd5a6'),
+      new THREE.Color('#e0d1ff'),
+    ];
+    for (let i = 0; i < STAR_COUNT; i++) {
+      const u = Math.random();
+      const v = Math.random();
+      const theta = 2 * Math.PI * u;
+      const phi = Math.acos(2 * v - 1);
+      const radius = 5.5 + Math.random() * 21.0;
+      starPositions[i * 3]     = radius * Math.sin(phi) * Math.cos(theta);
+      starPositions[i * 3 + 1] = radius * Math.cos(phi);
+      starPositions[i * 3 + 2] = radius * Math.sin(phi) * Math.sin(theta);
+
+      const c = starPalette[Math.floor(Math.random() * starPalette.length)];
+      starColors[i * 3] = c.r;
+      starColors[i * 3 + 1] = c.g;
+      starColors[i * 3 + 2] = c.b;
+
+      // Mix of pinpoint stars and brighter hero twinkling stars
+      const isHero = Math.random() < 0.11;
+      starSizes[i]  = isHero ? (4.8 + Math.random() * 5.2) : (1.6 + Math.random() * 2.6);
+      starPhases[i] = Math.random() * Math.PI * 2.0;
+      starSpeeds[i] = 1.4 + Math.random() * 4.6;
+    }
+
+    const starGeo = new THREE.BufferGeometry();
+    starGeo.setAttribute('position', new THREE.BufferAttribute(starPositions, 3));
+    starGeo.setAttribute('aColor',   new THREE.BufferAttribute(starColors, 3));
+    starGeo.setAttribute('aSize',    new THREE.BufferAttribute(starSizes, 1));
+    starGeo.setAttribute('aPhase',   new THREE.BufferAttribute(starPhases, 1));
+    starGeo.setAttribute('aSpeed',   new THREE.BufferAttribute(starSpeeds, 1));
+
+    const starUniforms = {
+      uTime: { value: 0 },
+      uPixelRatio: { value: Math.min(window.devicePixelRatio, 2) },
+    };
+    const starMat = new THREE.ShaderMaterial({
+      uniforms: starUniforms,
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      vertexShader: `
+        attribute vec3 aColor;
+        attribute float aSize;
+        attribute float aPhase;
+        attribute float aSpeed;
+        uniform float uTime;
+        uniform float uPixelRatio;
+        varying vec3 vColor;
+        varying float vTwinkle;
+        void main() {
+          vColor = aColor;
+          float t1 = sin(uTime * aSpeed + aPhase);
+          float t2 = sin(uTime * (aSpeed * 2.13) + aPhase * 1.7);
+          vTwinkle = 0.42 + 0.38 * t1 + 0.20 * t2;
+          vec4 mvPos = modelViewMatrix * vec4(position, 1.0);
+          gl_PointSize = aSize * (0.78 + 0.38 * vTwinkle) * uPixelRatio * (12.0 / max(2.0, -mvPos.z));
+          gl_Position = projectionMatrix * mvPos;
+        }
+      `,
+      fragmentShader: `
+        varying vec3 vColor;
+        varying float vTwinkle;
+        void main() {
+          vec2 uv = gl_PointCoord - vec2(0.5);
+          float d = length(uv);
+          if (d > 0.5) discard;
+          float core = exp(-d * d * 28.0);
+          float halo = exp(-d * 6.5) * 0.55;
+          // Subtle 4-point star cross glint on brighter stars
+          float crossGlint = exp(-abs(uv.x) * 26.0) * exp(-abs(uv.y) * 6.0) + exp(-abs(uv.y) * 26.0) * exp(-abs(uv.x) * 6.0);
+          float alpha = clamp((core + halo + crossGlint * 0.25) * vTwinkle, 0.0, 1.0);
+          gl_FragColor = vec4(vColor * (1.1 + 0.4 * core), alpha);
+        }
+      `,
+    });
+    const starField = new THREE.Points(starGeo, starMat);
+    scene.add(starField);
+
+    // Subtle floating cosmic stardust motes orbiting gently around the board
+    const DUST_COUNT = 260;
+    const dustPos = new Float32Array(DUST_COUNT * 3);
+    const dustPhases = new Float32Array(DUST_COUNT);
+    for (let i = 0; i < DUST_COUNT; i++) {
+      const ang = Math.random() * Math.PI * 2;
+      const rad = 0.72 + Math.random() * 2.2;
+      dustPos[i * 3]     = Math.cos(ang) * rad;
+      dustPos[i * 3 + 1] = -0.35 + Math.random() * 1.45;
+      dustPos[i * 3 + 2] = Math.sin(ang) * rad;
+      dustPhases[i] = Math.random() * Math.PI * 2;
+    }
+    const dustGeo = new THREE.BufferGeometry();
+    dustGeo.setAttribute('position', new THREE.BufferAttribute(dustPos, 3));
+    dustGeo.setAttribute('aPhase', new THREE.BufferAttribute(dustPhases, 1));
+    const dustUniforms = { uTime: { value: 0 }, uPixelRatio: { value: Math.min(window.devicePixelRatio, 2) } };
+    const dustMat = new THREE.ShaderMaterial({
+      uniforms: dustUniforms,
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      vertexShader: `
+        attribute float aPhase;
+        uniform float uTime;
+        uniform float uPixelRatio;
+        varying float vAlpha;
+        void main() {
+          vec3 p = position;
+          p.y += sin(uTime * 0.55 + aPhase) * 0.035;
+          vAlpha = 0.30 + 0.45 * (0.5 + 0.5 * sin(uTime * 2.3 + aPhase * 2.0));
+          vec4 mvPos = modelViewMatrix * vec4(p, 1.0);
+          gl_PointSize = 2.8 * uPixelRatio * (2.2 / max(0.5, -mvPos.z));
+          gl_Position = projectionMatrix * mvPos;
+        }
+      `,
+      fragmentShader: `
+        varying float vAlpha;
+        void main() {
+          float d = length(gl_PointCoord - vec2(0.5));
+          if (d > 0.5) discard;
+          float glow = exp(-d * d * 18.0);
+          gl_FragColor = vec4(vec3(0.82, 0.90, 1.0), glow * vAlpha);
+        }
+      `,
+    });
+    const starDust = new THREE.Points(dustGeo, dustMat);
+    scene.add(starDust);
+
+    // Space + Playroom balanced lighting rig for dynamic draggable PBR infrastructures & Hub Glass
+    const hemiLight = new THREE.HemisphereLight(0xdce8ff, 0x3b2c26, 0.90);
+    scene.add(hemiLight);
+
+    const keyLight = new THREE.DirectionalLight(0xfff6e8, 1.85);
+    keyLight.position.set(-1.1, 1.8, 0.9);
+    keyLight.castShadow = true;
+    keyLight.shadow.mapSize.set(2048, 2048);
+    keyLight.shadow.camera.near = 0.2;
+    keyLight.shadow.camera.far = 5.0;
+    const d = 0.68;
+    keyLight.shadow.camera.left = -d;
+    keyLight.shadow.camera.right = d;
+    keyLight.shadow.camera.top = d;
+    keyLight.shadow.camera.bottom = -d;
+    keyLight.shadow.bias = -0.0006;
+    keyLight.shadow.normalBias = 0.004;
+    scene.add(keyLight);
+
+    const fillLight = new THREE.DirectionalLight(0x8bb8ff, 0.72);
+    fillLight.position.set(1.2, 1.1, -0.8);
+    scene.add(fillLight);
+
+    // Use Playroom HDRI map for crisp PBR reflections on infrastructures & frosted Hub glass (keep space skybox as background!)
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    pmrem.compileEquirectangularShader();
+    const texLoader = new THREE.TextureLoader();
+    texLoader.load('./playroom_env.jpg', (tex) => {
+      tex.mapping = THREE.EquirectangularReflectionMapping;
+      tex.colorSpace = THREE.SRGBColorSpace;
+      const envRT = pmrem.fromEquirectangular(tex);
+      scene.environment = envRT.texture;
+      pmrem.dispose();
+    });
+
+    // ============================================================
+    // 3. INTERACTIVE TERRAIN DISH TARGETS + SHADOW CATCHERS
+    // ============================================================
+    const dishTargets = [];
+    const dishRingMap = new Map();
+    const shadowCatchMat = new THREE.ShadowMaterial({ opacity: 0.28 });
+    const ringGeo = new THREE.RingGeometry(0.0365, 0.0415, 48);
+    ringGeo.rotateX(-Math.PI / 2);
+    const dishGeo = new THREE.CircleGeometry(0.0405, 36);
+    dishGeo.rotateX(-Math.PI / 2);
+
+    // Invisible hex-sized hit plane per terrain tile for forgiving, accurate snapping
+    const hitGeo = new THREE.CircleGeometry(0.088, 6);
+    hitGeo.rotateX(-Math.PI / 2);
+    const hitMat = new THREE.MeshBasicMaterial({ visible: false });
+
+    for (const tile of TERRAIN_TILES) {
+      // Dynamic shadow catcher sitting right on the dish floor so dropped pieces cast soft shadows onto the baked sand!
+      const sc = new THREE.Mesh(dishGeo, shadowCatchMat);
+      sc.position.set(tile.pos.x, tile.pos.y + 0.0005, tile.pos.z);
+      sc.receiveShadow = true;
+      scene.add(sc);
+
+      // Glowing highlight ring (visible when dragging or hovering)
+      const rMat = new THREE.MeshBasicMaterial({
+        color: 0x7ef2a6,
+        transparent: true,
+        opacity: 0.0,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+      });
+      const ring = new THREE.Mesh(ringGeo, rMat);
+      ring.position.set(tile.pos.x, tile.pos.y + 0.0012, tile.pos.z);
+      scene.add(ring);
+      dishRingMap.set(tile.key, ring);
+
+      // Hit target
+      const hit = new THREE.Mesh(hitGeo, hitMat);
+      hit.position.set(tile.pos.x, tile.pos.y + 0.004, tile.pos.z);
+      hit.userData.tile = tile;
+      scene.add(hit);
+      dishTargets.push(hit);
+    }
+
+    // Selection ring around currently selected placed infrastructure
+    const selRingGeo = new THREE.RingGeometry(0.043, 0.0485, 48);
+    selRingGeo.rotateX(-Math.PI / 2);
+    const selRing = new THREE.Mesh(
+      selRingGeo,
+      new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.92, side: THREE.DoubleSide, depthWrite: false })
+    );
+    selRing.visible = false;
+    scene.add(selRing);
+
+    // ============================================================
+    // 4. LOAD CYCLES-BAKED BOARD & 4 INFRASTRUCTURE GLB MODELS
+    // ============================================================
+    const gltfLoader = new GLTFLoader();
+    const dracoLoader = new DRACOLoader();
+    dracoLoader.setDecoderPath('https://www.gstatic.com/draco/versioned/decoders/1.5.7/');
+    gltfLoader.setDRACOLoader(dracoLoader);
+    let floorMeshRef = null;
+    const infraTemplates = new Map();
+    const placedMap = new Map(); // tile.key -> { group, tile, infraId, colorId, rotY, animT }
+    const placedGroup = new THREE.Group();
+    scene.add(placedGroup);
+
+    const loaderEl = document.getElementById('loader');
+    const loaderText = document.getElementById('loader-text');
+
+    function loadGLB(url) {
+      return new Promise((resolve, reject) => {
+        gltfLoader.load(url, resolve, undefined, reject);
+      });
+    }
+
+    function createPastelMaterial(hexColor, isGhost = false) {
+      return new THREE.MeshPhysicalMaterial({
+        color: new THREE.Color(hexColor),
+        roughness: isGhost ? 0.35 : 0.40,
+        metalness: 0.02,
+        clearcoat: 0.14,
+        clearcoatRoughness: 0.35,
+        envMapIntensity: 0.85,
+        transparent: isGhost,
+        opacity: isGhost ? 0.58 : 1.0,
+        depthWrite: !isGhost,
+      });
+    }
+
+    function instantiateInfra(infraId, colorHex, isGhost = false) {
+      const tpl = infraTemplates.get(infraId);
+      const clone = tpl.clone(true);
+      const mat = createPastelMaterial(colorHex, isGhost);
+      clone.traverse((ch) => {
+        if (ch.isMesh) {
+          ch.material = mat;
+          ch.castShadow = !isGhost;
+          ch.receiveShadow = !isGhost;
+        }
+      });
+      return clone;
+    }
+
+    async function loadAllAssets() {
+      try {
+        loaderText.textContent = 'Loading Cycles-baked board & playroom floor...';
+        const boardGltf = await loadGLB('./board_baked.glb');
+        const boardRoot = boardGltf.scene;
+        boardRoot.traverse((ch) => {
+          if (ch.isMesh) {
+            if (ch.name.includes('Floor') || ch.name === 'Circle') {
+              floorMeshRef = ch;
+              ch.visible = false; // Float board in deep starry space by default (toggleable via "Floor" button)
+            }
+            // Preserve exact Cycles-baked unlit colors without double tone-mapping on unlit meshes
+            if (ch.material && ch.material.isMeshBasicMaterial) {
+              ch.material.toneMapped = false;
+            }
+            // Enhance Central Hub frosted geodesic sphere & translucent pillars with luminous cosmic glass sheen
+            if (ch.name.includes('Sphere') || ch.name.includes('Pillar')) {
+              const isSphere = ch.name.includes('Sphere');
+              ch.material = new THREE.MeshPhysicalMaterial({
+                color: new THREE.Color('#eef4ff'),
+                roughness: isSphere ? 0.22 : 0.18,
+                metalness: 0.0,
+                transmission: isSphere ? 0.50 : 0.62,
+                thickness: 0.05,
+                ior: 1.46,
+                emissive: new THREE.Color('#c8deff'),
+                emissiveIntensity: isSphere ? 0.32 : 0.16,
+                envMapIntensity: 1.1,
+                flatShading: isSphere,
+              });
+            }
+          }
+        });
+        scene.add(boardRoot);
+
+        for (let i = 0; i < INFRA_DEFS.length; i++) {
+          const def = INFRA_DEFS[i];
+          loaderText.textContent = `Loading ${def.name} (${i + 1}/${INFRA_DEFS.length})...`;
+          const gltf = await loadGLB(def.file);
+          infraTemplates.set(def.id, gltf.scene);
+        }
+
+        loaderEl.classList.add('done');
+      } catch (err) {
+        console.error(err);
+        loaderText.textContent = 'Failed to load 3D assets.';
+        document.getElementById('loader-sub').textContent =
+          'If opened via file://, run Start_Viewer.bat or serve this folder over HTTP.';
+      }
+    }
+
+    // ============================================================
+    // 5. STATE, PLACEMENT, DRAG-AND-DROP & UI INTERACTION
+    // ============================================================
+    let activeColor = PASTEL_COLORS[5]; // Default: Pastel Blue
+    let armedInfraId = null;
+    let selectedEntry = null;
+
+    // Drag state (works both from palette AND moving an already-placed piece!)
+    let dragging = null; // { mode: 'new'|'move', infraId, colorObj, ghost, fromEntry? }
+    let hoveredTile = null;
+
+    const raycaster = new THREE.Raycaster();
+    const pointerNDC = new THREE.Vector2();
+    const boardPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -DISH_Y);
+    const tooltipEl = document.getElementById('hex-tooltip');
+
+    function updatePointerNDC(ev) {
+      const rect = renderer.domElement.getBoundingClientRect();
+      pointerNDC.x = ((ev.clientX - rect.left) / rect.width) * 2 - 1;
+      pointerNDC.y = -((ev.clientY - rect.top) / rect.height) * 2 + 1;
+    }
+
+    function pickTerrainTile(ev) {
+      updatePointerNDC(ev);
+      raycaster.setFromCamera(pointerNDC, camera);
+      const hits = raycaster.intersectObjects(dishTargets, false);
+      if (hits.length > 0) return hits[0].object.userData.tile;
+      // Fallback: nearest terrain tile within 92mm on dish plane
+      const pt = new THREE.Vector3();
+      if (raycaster.ray.intersectPlane(boardPlane, pt)) {
+        let best = null, bestDist = 0.094;
+        for (const t of TERRAIN_TILES) {
+          const d = Math.hypot(pt.x - t.pos.x, pt.z - t.pos.z);
+          if (d < bestDist) { bestDist = d; best = t; }
+        }
+        return best;
+      }
+      return null;
+    }
+
+    function pickPlacedEntry(ev) {
+      updatePointerNDC(ev);
+      raycaster.setFromCamera(pointerNDC, camera);
+      const meshes = [];
+      for (const entry of placedMap.values()) {
+        entry.group.traverse((c) => { if (c.isMesh) meshes.push(c); });
+      }
+      const hits = raycaster.intersectObjects(meshes, false);
+      if (hits.length === 0) return null;
+      let o = hits[0].object;
+      while (o && !o.userData.entry) o = o.parent;
+      return o ? o.userData.entry : null;
+    }
+
+    function placeInfrastructure(tile, infraId, colorObj, rotY = 0) {
+      // Remove existing piece on that tile if present
+      if (placedMap.has(tile.key)) {
+        removeEntry(placedMap.get(tile.key));
+      }
+      const model = instantiateInfra(infraId, colorObj.hex, false);
+      const group = new THREE.Group();
+      group.position.copy(tile.pos);
+      group.rotation.y = rotY;
+      group.add(model);
+
+      const entry = {
+        group,
+        tile,
+        infraId,
+        colorObj,
+        rotY,
+        animT: 0.0,
+      };
+      group.userData.entry = entry;
+      placedGroup.add(group);
+      placedMap.set(tile.key, entry);
+      selectEntry(entry);
+      updateCounts();
+      return entry;
+    }
+
+    function removeEntry(entry) {
+      if (!entry) return;
+      placedGroup.remove(entry.group);
+      placedMap.delete(entry.tile.key);
+      if (selectedEntry === entry) selectEntry(null);
+      updateCounts();
+    }
+
+    function selectEntry(entry) {
+      selectedEntry = entry;
+      const title = document.getElementById('sel-title');
+      const sub = document.getElementById('sel-sub');
+      const btnRot = document.getElementById('btn-rotate');
+      const btnDel = document.getElementById('btn-delete');
+      if (entry) {
+        const def = INFRA_DEFS.find(d => d.id === entry.infraId);
+        title.textContent = `${def.name}`;
+        sub.textContent = `${entry.colorObj.name} • ${entry.tile.type} (${entry.tile.num}) Hex`;
+        btnRot.disabled = false;
+        btnDel.disabled = false;
+        selRing.position.set(entry.tile.pos.x, entry.tile.pos.y + 0.0016, entry.tile.pos.z);
+        selRing.material.color.set(entry.colorObj.hex);
+        selRing.visible = true;
+      } else {
+        title.textContent = 'No piece selected';
+        sub.textContent = armedInfraId
+          ? `Click any terrain hex to place ${INFRA_DEFS.find(d => d.id === armedInfraId).name}`
+          : 'Drag from palette or click a placed piece';
+        btnRot.disabled = true;
+        btnDel.disabled = true;
+        selRing.visible = false;
+      }
+    }
+
+    function recolorEntry(entry, colorObj) {
+      entry.colorObj = colorObj;
+      entry.group.traverse((c) => {
+        if (c.isMesh && c.material) c.material.color.set(colorObj.hex);
+      });
+      selectEntry(entry);
+    }
+
+    function updateCounts() {
+      document.getElementById('placed-count').textContent = `${placedMap.size} / 18 Terrains`;
+    }
+
+    function setTileRings(activeTile, isDragging) {
+      for (const tile of TERRAIN_TILES) {
+        const ring = dishRingMap.get(tile.key);
+        if (activeTile && tile.key === activeTile.key) {
+          const occupied = placedMap.has(tile.key) && (!dragging || !dragging.fromEntry || dragging.fromEntry.tile.key !== tile.key);
+          ring.material.color.set(occupied ? 0xffc864 : 0x6cf5a2);
+          ring.material.opacity = 0.92;
+        } else if (isDragging || armedInfraId) {
+          ring.material.color.set(0xffffff);
+          ring.material.opacity = placedMap.has(tile.key) ? 0.10 : 0.26;
+        } else {
+          ring.material.opacity = 0.0;
+        }
+      }
+    }
+
+    function startDrag(mode, infraId, colorObj, fromEntry = null) {
+      if (!infraTemplates.has(infraId)) return;
+      if (dragging && dragging.ghost) scene.remove(dragging.ghost);
+      const ghost = instantiateInfra(infraId, colorObj.hex, true);
+      ghost.visible = false;
+      if (fromEntry) ghost.rotation.y = fromEntry.rotY;
+      scene.add(ghost);
+      dragging = { mode, infraId, colorObj, ghost, fromEntry };
+      controls.enabled = false;
+      if (fromEntry) fromEntry.group.visible = false;
+      setTileRings(null, true);
+    }
+
+    function endDrag(ev, commit) {
+      if (!dragging) return;
+      const tile = commit ? pickTerrainTile(ev) : null;
+      if (dragging.ghost) scene.remove(dragging.ghost);
+
+      if (commit && tile) {
+        const rot = dragging.fromEntry ? dragging.fromEntry.rotY : Math.PI / 6;
+        if (dragging.fromEntry) {
+          const oldEntry = dragging.fromEntry;
+          oldEntry.group.visible = true;
+          removeEntry(oldEntry);
+        }
+        placeInfrastructure(tile, dragging.infraId, dragging.colorObj, rot);
+      } else if (dragging.fromEntry) {
+        // Restore original piece if dropped outside board
+        dragging.fromEntry.group.visible = true;
+        selectEntry(dragging.fromEntry);
+      }
+
+      dragging = null;
+      hoveredTile = null;
+      controls.enabled = true;
+      tooltipEl.style.display = 'none';
+      setTileRings(null, false);
+    }
+
+    // Build 6 Pastel Color Swatches
+    const colorGrid = document.getElementById('color-grid');
+    function renderSwatches() {
+      colorGrid.innerHTML = '';
+      for (const col of PASTEL_COLORS) {
+        const el = document.createElement('div');
+        el.className = 'swatch' + (col.id === activeColor.id ? ' active' : '');
+        el.innerHTML = `<div class="swatch-dot" style="background:${col.hex}"></div><span>${col.short}</span>`;
+        el.title = col.name;
+        el.addEventListener('click', () => {
+          activeColor = col;
+          document.getElementById('active-color-label').textContent = col.name;
+          renderSwatches();
+          updateInfraPills();
+          if (selectedEntry) recolorEntry(selectedEntry, col);
+        });
+        colorGrid.appendChild(el);
+      }
+    }
+
+    // Build 4 Infrastructure Palette Cards (Drag & Drop + Click-to-Arm)
+    const infraGrid = document.getElementById('infra-grid');
+    function updateInfraPills() {
+      document.querySelectorAll('.infra-color-pill').forEach((el) => {
+        el.style.background = activeColor.hex;
+      });
+    }
+
+    function renderInfraPalette() {
+      infraGrid.innerHTML = '';
+      for (const def of INFRA_DEFS) {
+        const card = document.createElement('div');
+        card.className = 'infra-card' + (armedInfraId === def.id ? ' armed' : '');
+        card.dataset.infraId = def.id;
+        card.innerHTML = `
+          <div class="infra-thumb-wrap">
+            <img src="${def.icon}" alt="${def.name}" draggable="false" />
+            <div class="infra-color-pill" style="background:${activeColor.hex}"></div>
+          </div>
+          <div class="infra-name">${def.name}</div>
+          <div class="infra-hint">${def.hint}</div>
+        `;
+
+        // Pointer-based drag from palette straight onto 3D board!
+        let downX = 0, downY = 0, didDrag = false;
+        card.addEventListener('pointerdown', (ev) => {
+          if (ev.button !== 0) return;
+          ev.preventDefault();
+          downX = ev.clientX; downY = ev.clientY; didDrag = false;
+
+          const onMove = (mv) => {
+            if (!didDrag && Math.hypot(mv.clientX - downX, mv.clientY - downY) > 6) {
+              didDrag = true;
+              armedInfraId = null;
+              renderInfraPalette();
+              startDrag('new', def.id, activeColor);
+            }
+            if (didDrag) handleDragMove(mv);
+          };
+          const onUp = (up) => {
+            window.removeEventListener('pointermove', onMove);
+            window.removeEventListener('pointerup', onUp);
+            if (didDrag) {
+              endDrag(up, true);
+            } else {
+              // Toggle click-to-place arm mode
+              armedInfraId = (armedInfraId === def.id) ? null : def.id;
+              renderInfraPalette();
+              selectEntry(null);
+              setTileRings(null, false);
+            }
+          };
+          window.addEventListener('pointermove', onMove);
+          window.addEventListener('pointerup', onUp);
+        });
+
+        infraGrid.appendChild(card);
+      }
+    }
+
+    function handleDragMove(ev) {
+      if (!dragging) return;
+      const tile = pickTerrainTile(ev);
+      hoveredTile = tile;
+      setTileRings(tile, true);
+
+      if (tile) {
+        dragging.ghost.visible = true;
+        dragging.ghost.position.set(tile.pos.x, tile.pos.y + 0.002, tile.pos.z);
+        const occ = placedMap.has(tile.key) && (!dragging.fromEntry || dragging.fromEntry.tile.key !== tile.key);
+        const def = INFRA_DEFS.find(d => d.id === dragging.infraId);
+        tooltipEl.textContent = occ
+          ? `Replace on ${tile.type} (${tile.num}) • ${def.name}`
+          : `Drop ${def.name} → ${tile.type} (${tile.num})`;
+        tooltipEl.style.left = `${ev.clientX}px`;
+        tooltipEl.style.top = `${ev.clientY}px`;
+        tooltipEl.style.display = 'block';
+      } else {
+        // Float ghost along board plane smoothly even off-hex
+        updatePointerNDC(ev);
+        raycaster.setFromCamera(pointerNDC, camera);
+        const pt = new THREE.Vector3();
+        if (raycaster.ray.intersectPlane(boardPlane, pt)) {
+          dragging.ghost.visible = true;
+          dragging.ghost.position.set(pt.x, DISH_Y + 0.02, pt.z);
+        } else {
+          dragging.ghost.visible = false;
+        }
+        tooltipEl.style.display = 'none';
+      }
+    }
+
+    // Canvas pointer interaction (click-to-place, select placed piece, or drag placed piece to relocate!)
+    let canvasDownPos = null;
+    let candidateMoveEntry = null;
+
+    renderer.domElement.addEventListener('pointerdown', (ev) => {
+      if (ev.button !== 0 || dragging) return;
+      canvasDownPos = { x: ev.clientX, y: ev.clientY };
+      if (!armedInfraId) {
+        candidateMoveEntry = pickPlacedEntry(ev);
+        if (candidateMoveEntry) {
+          controls.enabled = false;
+        }
+      }
+    });
+
+    window.addEventListener('pointermove', (ev) => {
+      if (dragging) {
+        handleDragMove(ev);
+        return;
+      }
+      if (candidateMoveEntry && canvasDownPos && Math.hypot(ev.clientX - canvasDownPos.x, ev.clientY - canvasDownPos.y) > 7) {
+        const entry = candidateMoveEntry;
+        candidateMoveEntry = null;
+        startDrag('move', entry.infraId, entry.colorObj, entry);
+        handleDragMove(ev);
+        return;
+      }
+      // Show subtle ring when armed in click-to-place mode
+      if (armedInfraId) {
+        const t = pickTerrainTile(ev);
+        setTileRings(t, false);
+        if (t) {
+          const def = INFRA_DEFS.find(d => d.id === armedInfraId);
+          tooltipEl.textContent = `Click to place ${def.name} on ${t.type} (${t.num})`;
+          tooltipEl.style.left = `${ev.clientX}px`;
+          tooltipEl.style.top = `${ev.clientY}px`;
+          tooltipEl.style.display = 'block';
+        } else {
+          tooltipEl.style.display = 'none';
+        }
+      }
+    });
+
+    window.addEventListener('pointerup', (ev) => {
+      if (dragging && dragging.mode === 'move') {
+        endDrag(ev, true);
+        canvasDownPos = null;
+        return;
+      }
+      if (candidateMoveEntry) {
+        // Simple click on an existing piece -> select it
+        selectEntry(candidateMoveEntry);
+        candidateMoveEntry = null;
+        controls.enabled = true;
+        canvasDownPos = null;
+        return;
+      }
+      if (canvasDownPos && Math.hypot(ev.clientX - canvasDownPos.x, ev.clientY - canvasDownPos.y) < 6) {
+        if (armedInfraId) {
+          const t = pickTerrainTile(ev);
+          if (t) {
+            placeInfrastructure(t, armedInfraId, activeColor, Math.PI / 6);
+          }
+        } else {
+          const hitEntry = pickPlacedEntry(ev);
+          selectEntry(hitEntry);
+        }
+      }
+      canvasDownPos = null;
+    });
+
+    // Right-click on a placed piece to quickly remove it
+    renderer.domElement.addEventListener('contextmenu', (ev) => {
+      const hitEntry = pickPlacedEntry(ev);
+      if (hitEntry) {
+        ev.preventDefault();
+        removeEntry(hitEntry);
+      }
+    });
+
+    // Buttons & Keyboard Shortcuts
+    document.getElementById('btn-rotate').addEventListener('click', () => {
+      if (!selectedEntry) return;
+      selectedEntry.rotY += Math.PI / 3;
+      selectedEntry.group.rotation.y = selectedEntry.rotY;
+    });
+    document.getElementById('btn-delete').addEventListener('click', () => {
+      if (selectedEntry) removeEntry(selectedEntry);
+    });
+    document.getElementById('btn-clear').addEventListener('click', () => {
+      for (const e of Array.from(placedMap.values())) removeEntry(e);
+    });
+    document.getElementById('btn-demo').addEventListener('click', () => {
+      for (const e of Array.from(placedMap.values())) removeEntry(e);
+      const demoSpecs = [
+        { key: '0,-2',  infra: 'miswe_rover',    color: 5, rot: 0.4 },  // Pastel Blue
+        { key: '-2,0',  infra: 'biodome',        color: 0, rot: 0.8 },  // Pastel Red
+        { key: '1,-2',  infra: 'power_tower',    color: 3, rot: 0.2 },  // Pastel Yellow
+        { key: '-1,0',  infra: 'mars_excavator', color: 4, rot: -0.5 }, // Pastel Purple
+        { key: '1,-1',  infra: 'power_tower',    color: 5, rot: 1.0 },  // Pastel Blue
+        { key: '2,-1',  infra: 'biodome',        color: 2, rot: 0.0 },  // Pastel Green
+        { key: '-1,1',  infra: 'miswe_rover',    color: 1, rot: 1.2 },  // Pastel Orange
+        { key: '1,0',   infra: 'mars_excavator', color: 3, rot: 0.7 },  // Pastel Yellow
+        { key: '-1,2',  infra: 'power_tower',    color: 2, rot: -0.4 }, // Pastel Green
+        { key: '0,2',   infra: 'biodome',        color: 4, rot: 0.3 },  // Pastel Purple
+      ];
+      for (const sp of demoSpecs) {
+        const tile = TERRAIN_TILES.find(t => t.key === sp.key);
+        if (tile) placeInfrastructure(tile, sp.infra, PASTEL_COLORS[sp.color], sp.rot);
+      }
+      selectEntry(null);
+    });
+
+    const floorBtn = document.getElementById('btn-toggle-floor');
+    floorBtn.addEventListener('click', () => {
+      if (!floorMeshRef) return;
+      floorMeshRef.visible = !floorMeshRef.visible;
+      floorBtn.textContent = floorMeshRef.visible ? 'Floor: On' : 'Floor: Off';
+      floorBtn.classList.toggle('active', floorMeshRef.visible);
+    });
+
+    const sidebarEl = document.getElementById('sidebar');
+    const toggleBtn = document.getElementById('btn-toggle-ui');
+    toggleBtn.addEventListener('click', () => {
+      const hidden = sidebarEl.classList.toggle('hidden');
+      toggleBtn.textContent = hidden ? 'Show UI' : 'Hide UI';
+    });
+
+    window.addEventListener('keydown', (ev) => {
+      if (ev.key === 'Escape') {
+        if (dragging) endDrag(ev, false);
+        armedInfraId = null;
+        renderInfraPalette();
+        selectEntry(null);
+        setTileRings(null, false);
+        tooltipEl.style.display = 'none';
+      } else if ((ev.key === 'r' || ev.key === 'R') && selectedEntry) {
+        selectedEntry.rotY += Math.PI / 3;
+        selectedEntry.group.rotation.y = selectedEntry.rotY;
+      } else if ((ev.key === 'Delete' || ev.key === 'Backspace') && selectedEntry) {
+        removeEntry(selectedEntry);
+      }
+    });
+
+    // Camera Presets with Smooth Transition
+    const CAM_PRESETS = {
+      hero: { pos: new THREE.Vector3(-0.10, 0.62, 1.08), target: new THREE.Vector3(0.0, 0.10, 0.01) },
+      top:  { pos: new THREE.Vector3(0.0,   1.48, 0.03), target: new THREE.Vector3(0.0, 0.10, 0.0)  },
+      hub:  { pos: new THREE.Vector3(-0.16, 0.34, 0.45), target: new THREE.Vector3(0.0, 0.15, 0.0)  },
+      side: { pos: new THREE.Vector3(0.82,  0.34, 0.72), target: new THREE.Vector3(0.0, 0.11, 0.0)  },
+    };
+    let camAnim = null;
+
+    document.querySelectorAll('[data-cam]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('[data-cam]').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        const p = CAM_PRESETS[btn.dataset.cam];
+        camAnim = {
+          startPos: camera.position.clone(),
+          endPos: p.pos.clone(),
+          startTgt: controls.target.clone(),
+          endTgt: p.target.clone(),
+          t: 0,
+        };
+      });
+    });
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    // ============================================================
+    // 6. RENDER LOOP
+    // ============================================================
+    const clock = new THREE.Clock();
+    function animate() {
+      requestAnimationFrame(animate);
+      const dt = Math.min(clock.getDelta(), 0.05);
+      const elapsed = clock.elapsedTime;
+
+      // Animate flickering stars, cosmic nebula drift, and gentle stardust parallax
+      starUniforms.uTime.value = elapsed;
+      nebulaUniforms.uTime.value = elapsed;
+      dustUniforms.uTime.value = elapsed;
+      starField.rotation.y = elapsed * 0.008;
+      starDust.rotation.y = -elapsed * 0.025;
+
+      if (camAnim) {
+        camAnim.t = Math.min(1, camAnim.t + dt * 2.4);
+        const ease = 1 - Math.pow(1 - camAnim.t, 3);
+        camera.position.lerpVectors(camAnim.startPos, camAnim.endPos, ease);
+        controls.target.lerpVectors(camAnim.startTgt, camAnim.endTgt, ease);
+        if (camAnim.t >= 1) camAnim = null;
+      }
+
+      // Crisp drop-in bounce animation for newly placed pieces
+      for (const entry of placedMap.values()) {
+        if (entry.animT < 1.0) {
+          entry.animT = Math.min(1.0, entry.animT + dt * 4.5);
+          const s = 1.0 + Math.sin(entry.animT * Math.PI) * 0.08 * (1 - entry.animT);
+          const lift = (1 - entry.animT) * (1 - entry.animT) * 0.028;
+          entry.group.scale.set(s, s, s);
+          entry.group.position.y = entry.tile.pos.y + lift;
+        }
+      }
+
+      controls.update();
+      renderer.render(scene, camera);
+    }
+
+    renderSwatches();
+    renderInfraPalette();
+    loadAllAssets();
+    animate();
+  </script>
+</body>
+</html>
