@@ -292,6 +292,7 @@
       <button class="btn" data-cam="top">Top-Down</button>
       <button class="btn hide-sm" data-cam="hub">Central Hub</button>
       <button class="btn hide-sm" data-cam="side">Low Angle</button>
+      <button class="btn" id="btn-autopan" title="Slowly fly around the board showcasing different angles (Space)">Auto Pan</button>
       <button class="btn" id="btn-toggle-floor" title="Toggle Playroom Floor">Floor: Off</button>
       <button class="btn" id="btn-toggle-ui" title="Toggle Sidebar">Hide UI</button>
     </div>
@@ -336,7 +337,7 @@
         <button class="btn danger" id="btn-clear">Clear All</button>
       </div>
       <div class="tip">
-        <b>Controls:</b> Drag an infrastructure onto any Martian terrain dish, or click a card then click a hex. Drag placed pieces to relocate them. <b>Left-drag</b> to orbit, <b>scroll</b> to zoom, <b>right-drag</b> to pan.
+        <b>Controls:</b> Drag an infrastructure onto any Martian terrain dish, or click a card then click a hex. Drag placed pieces to relocate them. <b>Left-drag</b> to orbit, <b>scroll</b> to zoom, <b>right-drag</b> to pan, <b>Space</b> for Auto Pan.
       </div>
     </div>
   </aside>
@@ -978,6 +979,7 @@
 
     function startDrag(mode, infraId, colorObj, fromEntry = null) {
       if (!infraTemplates.has(infraId)) return;
+      if (autoPanActive) setAutoPan(false);
       if (dragging && dragging.ghost) scene.remove(dragging.ghost);
       const ghost = instantiateInfra(infraId, colorObj.hex, true);
       ghost.visible = false;
@@ -1268,10 +1270,13 @@
         selectedEntry.group.rotation.y = selectedEntry.rotY;
       } else if ((ev.key === 'Delete' || ev.key === 'Backspace') && selectedEntry) {
         removeEntry(selectedEntry);
+      } else if (ev.code === 'Space' && !ev.repeat) {
+        ev.preventDefault();
+        setAutoPan(!autoPanActive);
       }
     });
 
-    // Camera Presets with Smooth Transition
+    // Camera Presets & Cinematic Auto Pan Fly-Around Tour
     const CAM_PRESETS = {
       hero: { pos: new THREE.Vector3(-0.10, 0.62, 1.08), target: new THREE.Vector3(0.0, 0.10, 0.01) },
       top:  { pos: new THREE.Vector3(0.0,   1.48, 0.03), target: new THREE.Vector3(0.0, 0.10, 0.0)  },
@@ -1280,8 +1285,62 @@
     };
     let camAnim = null;
 
+    // Smooth closed spline showcase path orbiting and gliding across multiple elevations & angles
+    const autoPanPosCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(-0.12, 0.58,  1.08), // 1. Hero 3/4 establishing view
+      new THREE.Vector3( 0.68, 0.28,  0.62), // 2. Low front-right skim over terrain dishes & legs
+      new THREE.Vector3( 0.36, 0.30, -0.26), // 3. Intimate Central Hub geodesic dome glide
+      new THREE.Vector3(-0.34, 0.86, -0.82), // 4. High sweeping northern vista
+      new THREE.Vector3(-0.82, 0.27, -0.18), // 5. Low western crater & rock rim flyby
+      new THREE.Vector3(-0.62, 0.48,  0.78), // 6. Wide sweeping front-left return
+    ], true, 'centripetal');
+
+    const autoPanTargetCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3( 0.00, 0.10,  0.00),
+      new THREE.Vector3( 0.08, 0.11,  0.04),
+      new THREE.Vector3( 0.00, 0.15,  0.00),
+      new THREE.Vector3( 0.00, 0.10, -0.04),
+      new THREE.Vector3(-0.08, 0.11,  0.02),
+      new THREE.Vector3(-0.04, 0.11,  0.04),
+    ], true, 'centripetal');
+
+    const AUTO_PAN_PERIOD = 42.0; // seconds for a full unhurried cinematic tour
+    let autoPanActive = false;
+    let autoPanU = 0.0;
+    let autoPanBlend = 0.0;
+    const autoPanBtn = document.getElementById('btn-autopan');
+    const _tmpPos = new THREE.Vector3();
+    const _tmpTgt = new THREE.Vector3();
+
+    function setAutoPan(enabled) {
+      autoPanActive = enabled;
+      autoPanBtn.classList.toggle('active', enabled);
+      autoPanBtn.textContent = enabled ? 'Auto Pan: On' : 'Auto Pan';
+      if (enabled) {
+        camAnim = null;
+        document.querySelectorAll('[data-cam]').forEach(b => b.classList.remove('active'));
+        // Start from nearest point along the spline so entry is completely seamless
+        let bestU = 0, bestD = Infinity;
+        for (let i = 0; i < 60; i++) {
+          const u = i / 60;
+          const d = autoPanPosCurve.getPointAt(u, _tmpPos).distanceTo(camera.position);
+          if (d < bestD) { bestD = d; bestU = u; }
+        }
+        autoPanU = bestU;
+        autoPanBlend = 0.0;
+      }
+    }
+
+    autoPanBtn.addEventListener('click', () => setAutoPan(!autoPanActive));
+
+    // Automatically yield Auto Pan whenever the user manually orbits/pans/zooms
+    controls.addEventListener('start', () => {
+      if (autoPanActive) setAutoPan(false);
+    });
+
     document.querySelectorAll('[data-cam]').forEach((btn) => {
       btn.addEventListener('click', () => {
+        if (autoPanActive) setAutoPan(false);
         document.querySelectorAll('[data-cam]').forEach(b => b.classList.remove('active'));
         btn.classList.add('active');
         const p = CAM_PRESETS[btn.dataset.cam];
@@ -1323,6 +1382,14 @@
         camera.position.lerpVectors(camAnim.startPos, camAnim.endPos, ease);
         controls.target.lerpVectors(camAnim.startTgt, camAnim.endTgt, ease);
         if (camAnim.t >= 1) camAnim = null;
+      } else if (autoPanActive) {
+        autoPanU = (autoPanU + dt / AUTO_PAN_PERIOD) % 1.0;
+        autoPanBlend = Math.min(1.0, autoPanBlend + dt * 1.4);
+        const smoothRate = 1 - Math.exp(-dt * (2.2 + 4.5 * autoPanBlend));
+        autoPanPosCurve.getPointAt(autoPanU, _tmpPos);
+        autoPanTargetCurve.getPointAt(autoPanU, _tmpTgt);
+        camera.position.lerp(_tmpPos, smoothRate);
+        controls.target.lerp(_tmpTgt, smoothRate);
       }
 
       // Crisp drop-in bounce animation for newly placed pieces
