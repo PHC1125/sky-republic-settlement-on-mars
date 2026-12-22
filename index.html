@@ -286,6 +286,91 @@
       font-size: 12px; font-weight: 700; min-width: 38px; text-align: right; color: var(--text-main);
     }
 
+    /* Right-Side 3D Part Inspector Card (Exploded View Click-to-Inspect) */
+    .part-card {
+      position: fixed;
+      top: 82px;
+      right: 16px;
+      width: 308px;
+      background: var(--bg-panel);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1px solid rgba(242, 157, 107, 0.45);
+      border-radius: var(--radius);
+      padding: 14px 15px;
+      z-index: 26;
+      box-shadow: 0 16px 40px rgba(0,0,0,0.48);
+      transform: translateX(350px);
+      opacity: 0;
+      pointer-events: none;
+      transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .part-card.visible {
+      transform: translateX(0);
+      opacity: 1;
+      pointer-events: auto;
+    }
+    .part-card-head {
+      display: flex; align-items: flex-start; justify-content: space-between; gap: 8px;
+    }
+    .part-badge {
+      display: inline-block;
+      font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.7px;
+      padding: 3px 7px; border-radius: 6px;
+      background: rgba(242, 157, 107, 0.2); color: #ffd4ba;
+      border: 1px solid rgba(242, 157, 107, 0.4);
+      margin-bottom: 5px;
+    }
+    .part-badge.hw {
+      background: rgba(137, 196, 244, 0.16); color: #b9dfff; border-color: rgba(137, 196, 244, 0.4);
+    }
+    .part-badge.pending {
+      background: rgba(255, 184, 112, 0.18); color: #ffd7a8; border-color: rgba(255, 184, 112, 0.45);
+    }
+    .part-title {
+      font-size: 14.5px; font-weight: 700; line-height: 1.25; color: #fff;
+    }
+    .part-close {
+      background: rgba(255,255,255,0.08); border: 1px solid var(--border);
+      color: var(--text-muted); border-radius: 8px;
+      width: 26px; height: 26px; cursor: pointer; font-size: 15px; line-height: 1;
+      display: grid; place-items: center; flex-shrink: 0;
+    }
+    .part-close:hover { background: rgba(255,255,255,0.16); color: #fff; }
+    .part-field {
+      background: rgba(255,255,255,0.045);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px 10px;
+      display: flex; flex-direction: column; gap: 4px;
+    }
+    .part-field-label {
+      font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.8px; color: var(--text-muted);
+    }
+    .part-field-val {
+      font-size: 12.5px; font-weight: 600; color: #f2f5f9; word-break: break-word; line-height: 1.35;
+    }
+    .part-file-code {
+      font-family: ui-monospace, 'Cascadia Code', Consolas, monospace;
+      font-size: 11.5px;
+      color: #a8d8ff;
+    }
+    .part-color-row {
+      display: flex; align-items: center; gap: 8px;
+    }
+    .part-swatch {
+      width: 18px; height: 18px; border-radius: 50%;
+      border: 1.5px solid rgba(255,255,255,0.6);
+      flex-shrink: 0;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.35);
+    }
+    .part-note {
+      font-size: 11px; color: var(--text-muted); line-height: 1.4;
+    }
+
     /* Loading Overlay */
     #loader {
       position: fixed; inset: 0; z-index: 100;
@@ -349,6 +434,32 @@
     <span id="explode-pct">0%</span>
     <button class="btn" id="btn-replay-buildup" title="Watch the full board build up layer by layer">Replay Build-Up</button>
     <button class="btn" id="btn-collapse" title="Re-assemble board">Assemble</button>
+  </div>
+
+  <div class="part-card" id="part-card">
+    <div class="part-card-head">
+      <div>
+        <div class="part-badge" id="part-badge">3D Printed Part</div>
+        <div class="part-title" id="part-title">Part Name</div>
+      </div>
+      <button class="part-close" id="part-close" title="Close Inspector (Esc)">&times;</button>
+    </div>
+    <div class="part-field">
+      <div class="part-field-label">File Name</div>
+      <div class="part-field-val part-file-code" id="part-file">—</div>
+    </div>
+    <div class="part-field">
+      <div class="part-field-label">Dimensions (L × W × H)</div>
+      <div class="part-field-val" id="part-dims">—</div>
+    </div>
+    <div class="part-field">
+      <div class="part-field-label">Color / Filament</div>
+      <div class="part-color-row">
+        <div class="part-swatch" id="part-swatch"></div>
+        <div class="part-field-val" id="part-color">—</div>
+      </div>
+    </div>
+    <div class="part-note" id="part-note"></div>
   </div>
 
   <aside class="sidebar" id="sidebar">
@@ -423,35 +534,37 @@
     ];
 
     const INFRA_DEFS = [
-      { id: 'miswe_rover',    name: 'MISWE Rover',         file: './miswe_rover.glb',    icon: './miswe_rover.png',    hint: '6-Wheel Exploration' },
-      { id: 'power_tower',    name: 'Power Tower Station', file: './power_tower.glb',    icon: './power_tower.png',    hint: 'Energy Generator' },
-      { id: 'mars_excavator', name: 'Mars Excavator',      file: './mars_excavator.glb', icon: './mars_excavator.png', hint: 'Regolith Miner' },
-      { id: 'biodome',        name: 'Biodome',             file: './biodome.glb',        icon: './biodome.png',        hint: '80mm Habitat Dome' },
+      { id: 'miswe_rover',    name: 'MISWE Rover',         file: './miswe_rover.glb',    icon: './miswe_rover.png',    hint: '6-Wheel Exploration', printFile: '05_Infrastructures/MISWE_Rover.3mf (.stl)', dims: '101.5 × 72.8 × 55.5 mm' },
+      { id: 'power_tower',    name: 'Power Tower Station', file: './power_tower.glb',    icon: './power_tower.png',    hint: 'Energy Generator',    printFile: '05_Infrastructures/Power_Tower_Station.3mf (.stl)', dims: '57.3 × 57.3 × 94.4 mm' },
+      { id: 'mars_excavator', name: 'Mars Excavator',      file: './mars_excavator.glb', icon: './mars_excavator.png', hint: 'Regolith Miner',      printFile: '05_Infrastructures/Mars_Excavator.3mf (.stl)', dims: '155.8 × 79.2 × 62.2 mm' },
+      { id: 'biodome',        name: 'Biodome',             file: './biodome.glb',        icon: './biodome.png',        hint: '80mm Habitat Dome',   printFile: '05_Infrastructures/Biodome_Observation_Dome.3mf (.stl)', dims: '80.0 × 80.0 × 36.0 mm' },
     ];
 
     // Exact flat-top 19-hex grid coordinates matching Blender (Three.js Y-up: x=xb, y=zb, z=-yb)
     const HEX_D = 0.1842;
     const DISH_Y = 0.09245; // Exact floor of the 80mm circular dish inside every terrain hex
 
+    const CORNER_KEYS = new Set(['0,-2', '-2,0', '2,-2', '-2,2', '2,0', '0,2']);
+
     const TERRAIN_TILES = [
-      { q:  0, r: -2, type: 'Ore',   num: 2 },
-      { q: -1, r: -1, type: 'Bio',   num: 2 },
-      { q:  1, r: -2, type: 'Power', num: 2 },
-      { q: -2, r:  0, type: 'Water', num: 2 },
-      { q:  2, r: -2, type: 'Water', num: 2 },
-      { q:  0, r: -1, type: 'Power', num: 3 },
-      { q: -1, r:  0, type: 'Ore',   num: 3 },
-      { q:  1, r: -1, type: 'Ore',   num: 3 },
-      { q: -2, r:  1, type: 'Power', num: 2 },
-      { q:  2, r: -1, type: 'Bio',   num: 2 },
-      { q: -1, r:  1, type: 'Power', num: 3 },
-      { q:  1, r:  0, type: 'Power', num: 3 },
-      { q:  0, r:  1, type: 'Bio',   num: 3 },
-      { q: -2, r:  2, type: 'Ore',   num: 2 },
-      { q:  2, r:  0, type: 'Ore',   num: 2 },
-      { q: -1, r:  2, type: 'Bio',   num: 2 },
-      { q:  1, r:  1, type: 'Power', num: 2 },
-      { q:  0, r:  2, type: 'Water', num: 2 },
+      { q:  0, r: -2, type: 'Ore',   num: 2, variant: 'plain' },
+      { q: -1, r: -1, type: 'Bio',   num: 2, variant: 'A' },
+      { q:  1, r: -2, type: 'Power', num: 2, variant: 'plain' },
+      { q: -2, r:  0, type: 'Water', num: 2, variant: 'plain' },
+      { q:  2, r: -2, type: 'Water', num: 2, variant: 'A' },
+      { q:  0, r: -1, type: 'Power', num: 3, variant: 'plain' },
+      { q: -1, r:  0, type: 'Ore',   num: 3, variant: 'plain' },
+      { q:  1, r: -1, type: 'Ore',   num: 3, variant: 'plain' },
+      { q: -2, r:  1, type: 'Power', num: 2, variant: 'plain' },
+      { q:  2, r: -1, type: 'Bio',   num: 2, variant: 'C' },
+      { q: -1, r:  1, type: 'Power', num: 3, variant: 'B' },
+      { q:  1, r:  0, type: 'Power', num: 3, variant: 'plain' },
+      { q:  0, r:  1, type: 'Bio',   num: 3, variant: 'plain' },
+      { q: -2, r:  2, type: 'Ore',   num: 2, variant: 'A' },
+      { q:  2, r:  0, type: 'Ore',   num: 2, variant: 'plain' },
+      { q: -1, r:  2, type: 'Bio',   num: 2, variant: 'C' },
+      { q:  1, r:  1, type: 'Power', num: 2, variant: 'plain' },
+      { q:  0, r:  2, type: 'Water', num: 2, variant: 'B' },
     ].map((t, idx) => {
       const xb = HEX_D * (Math.sqrt(3) / 2) * t.q;
       const yb = HEX_D * (t.r + t.q / 2);
@@ -462,6 +575,7 @@
         pos: new THREE.Vector3(xb, DISH_Y, -yb),
       };
     });
+    const TERRAIN_BY_KEY = new Map(TERRAIN_TILES.map(t => [t.key, t]));
 
     // ============================================================
     // 2. THREE.JS SCENE, RENDERER, PLAYROOM HDRI ENV & SHADOWS
@@ -807,6 +921,141 @@
     scene.add(guideLinesGroup);
     const guideSegments = []; // { line, topFn, botFn }
 
+    function getBoardPartMetadata(name) {
+      if (name.startsWith('Exp_Frame_')) {
+        const key = name.replace('Exp_Frame_', '').replace('_', ',');
+        const isCorner = CORNER_KEYS.has(key);
+        return isCorner ? {
+          badge: '3D Printed Part', badgeClass: '',
+          title: 'Corner Hex Frame (Leg Mount)',
+          file: '01_Board_Frames/Corner_Hex_Frame_Leg_Mount_x6.3mf (.stl)',
+          dims: '212.5 × 184.0 × 20.1 mm',
+          color: 'Dark Slate Gray PLA (#4B4F56)',
+          swatch: '#4B4F56',
+          note: `Outer corner hex (${key}) • 6× needed on board. Includes 30 mm leg counterbore & 6 mm M6 bolt through-hole.`,
+        } : {
+          badge: '3D Printed Part', badgeClass: '',
+          title: 'Standard Interlocking Hex Frame',
+          file: '01_Board_Frames/Standard_Hex_Frame_x13.3mf (.stl)',
+          dims: '212.5 × 184.0 × 20.1 mm',
+          color: 'Dark Slate Gray PLA (#4B4F56)',
+          swatch: '#4B4F56',
+          note: `Hex (${key}) • 13× needed on board. Interlocks flush across all 6 flat edges with 8.2 mm inner terrain ledge.`,
+        };
+      }
+      if (name.startsWith('Exp_Terrain_')) {
+        const key = name.replace('Exp_Terrain_', '').replace('_', ',');
+        const tile = TERRAIN_BY_KEY.get(key);
+        const v = tile ? tile.variant : 'plain';
+        const vMap = {
+          plain: { label: 'Mars Terrain — Plain',           file: '02_Terrain_Tiles/Mars_Terrain_Plain.3mf (.stl)',           dims: '158.5 × 183.0 × 12.0 mm', extra: 'Smooth Martian regolith without rock outcrops.' },
+          A:     { label: 'Mars Terrain — Rocks Variant A', file: '02_Terrain_Tiles/Mars_Terrain_Rocks_Variant_A.3mf (.stl)', dims: '158.5 × 183.0 × 18.8 mm', extra: 'Includes 2 sculpted rocks on opposite left/right corners.' },
+          B:     { label: 'Mars Terrain — Rocks Variant B', file: '02_Terrain_Tiles/Mars_Terrain_Rocks_Variant_B.3mf (.stl)', dims: '158.5 × 183.0 × 19.9 mm', extra: 'Includes 2 sculpted rocks at top-center & bottom-right.' },
+          C:     { label: 'Mars Terrain — Rocks Variant C', file: '02_Terrain_Tiles/Mars_Terrain_Rocks_Variant_C.3mf (.stl)', dims: '158.5 × 183.0 × 21.5 mm', extra: 'Includes 2 larger sculpted rocks at top-left & top-right.' },
+        };
+        const info = vMap[v] || vMap.plain;
+        return {
+          badge: '3D Printed Part', badgeClass: '',
+          title: info.label,
+          file: info.file,
+          dims: info.dims,
+          color: 'Matte Mars Sand Beige PLA (#C9AE87)',
+          swatch: '#C9AE87',
+          note: `Hex (${key}) • 18× terrains total. Includes 80 mm center dish & 51 mm marker socket. ${info.extra}`,
+        };
+      }
+      if (name.startsWith('Exp_Marker_')) {
+        const key = name.replace('Exp_Marker_', '').replace('_', ',');
+        const tile = TERRAIN_BY_KEY.get(key);
+        const mType = tile ? tile.type : 'Power';
+        const mNum = tile ? tile.num : 2;
+        if (mType === 'Ore') {
+          return {
+            badge: 'Not Designed Yet', badgeClass: 'pending',
+            title: `Terrain Marker — Mars Ore (${mNum})`,
+            file: 'Not designed in 3D yet (2D placeholder disc)',
+            dims: '50.0 × 50.0 × 2.6 mm',
+            color: 'Mars Terracotta Red + White Outline (#B85234)',
+            swatch: 'linear-gradient(135deg, #b85234 60%, #ffffff 60%)',
+            note: `Hex (${key}) • 5× Ore markers on board. Design a 50 × 4.5 mm 3D disc with 2.4 mm color swap to match the other resource sets.`,
+          };
+        }
+        const mMap = {
+          Power: { file: '03_Terrain_Markers/Terrain_Markers_Power_2_and_3_x6.3mf (.stl)', color: 'Matte Black Base + Yellow PLA (#FFFF00 @ 2.4 mm)', swatch: 'linear-gradient(135deg, #1a1c20 50%, #f5d10a 50%)' },
+          Bio:   { file: '03_Terrain_Markers/Terrain_Markers_Bio_Leaf_2_and_3_x6.3mf (.stl)', color: 'Matte Black Base + Green PLA (#00AE42 @ 2.4 mm)',  swatch: 'linear-gradient(135deg, #1a1c20 50%, #00ae42 50%)' },
+          Water: { file: '03_Terrain_Markers/Terrain_Markers_Water_2_and_3_x6.3mf (.stl)', color: 'Matte Black Base + Blue PLA (#0000FF @ 2.4 mm)',   swatch: 'linear-gradient(135deg, #1a1c20 50%, #1c6ef2 50%)' },
+        };
+        const mi = mMap[mType] || mMap.Power;
+        return {
+          badge: '3D Printed Part', badgeClass: '',
+          title: `Terrain Marker — ${mType} (${mNum})`,
+          file: mi.file,
+          dims: '50.0 × 50.0 × 4.5 mm',
+          color: mi.color,
+          swatch: mi.swatch,
+          note: `Hex (${key}) • Seats snugly into the 51 mm terrain cutout. Multi-color layer filament swap at Z = 2.4 mm.`,
+        };
+      }
+      if (name === 'Exp_Hub_Tower') {
+        return {
+          badge: '3D Printed Part', badgeClass: '',
+          title: 'Central Hub — Base & Tower (1.5× Scaled)',
+          file: '04_Central_Hub/Central_Hub_Base_and_Tower.3mf (.stl)',
+          dims: '158.5 × 183.0 × 60.0 mm',
+          color: 'Charcoal Dark Gray PLA (#3B3E44)',
+          swatch: '#3B3E44',
+          note: 'Center Hex (0,0) • 1× needed. Combines the hex Catan base plate with the 1.5× scaled central command hub tower.',
+        };
+      }
+      if (name.includes('Sphere')) {
+        return {
+          badge: '3D Printed Part', badgeClass: '',
+          title: 'Central Hub — Geodesic Sphere (1.5× Scaled)',
+          file: '04_Central_Hub/Central_Hub_Geodesic_Sphere.3mf (.stl)',
+          dims: '88.3 × 87.8 × 74.9 mm',
+          color: 'Frosted Translucent White PLA (#EEF4FF)',
+          swatch: '#EEF4FF',
+          note: 'Center Hub Dome • 1× needed. Faceted geodesic sphere printed in translucent/natural filament.',
+        };
+      }
+      if (name.includes('Pillar')) {
+        return {
+          badge: '3D Printed Part', badgeClass: '',
+          title: 'Central Hub — Corner Pillar (1.5× Scaled)',
+          file: '04_Central_Hub/Central_Hub_Corner_Pillars.3mf (.stl)',
+          dims: '16.2 × 16.3 × 23.7 mm',
+          color: 'Frosted Translucent Clear/White PLA (#EEF4FF)',
+          swatch: '#EEF4FF',
+          note: 'Center Hub Pillar • 3× needed (print plate includes 5 with 2 spares). Seats into the 3 rectangular tower sockets.',
+        };
+      }
+      if (name.startsWith('Exp_Leg_')) {
+        const key = name.replace('Exp_Leg_', '').replace('_', ',');
+        return {
+          badge: 'Bought Hardware', badgeClass: 'hw',
+          title: 'Corner Support Leg',
+          file: 'Off-the-shelf Hardware (Not 3D Printed)',
+          dims: 'Ø28.0 × 85.0 mm (flared foot)',
+          color: 'Matte Black Aluminum / Rubber (#1A1C20)',
+          swatch: '#1A1C20',
+          note: `Outer corner (${key}) • 6× support legs elevate the 19-hex board off the play surface.`,
+        };
+      }
+      if (name.startsWith('Exp_Bolt_')) {
+        const key = name.replace('Exp_Bolt_', '').replace('_', ',');
+        return {
+          badge: 'Bought Hardware', badgeClass: 'hw',
+          title: 'M6 Mounting Bolt & Washer',
+          file: 'Off-the-shelf Hardware (Not 3D Printed)',
+          dims: 'M6 × Ø13.2 mm pan head',
+          color: 'Brushed Stainless Steel (#D8DCE2)',
+          swatch: '#D8DCE2',
+          note: `Outer corner (${key}) • 6× bolts secure each corner support leg through the 6 mm frame hole.`,
+        };
+      }
+      return null;
+    }
+
     function registerExplodablePart(ch) {
       const name = ch.name || '';
       const basePos = ch.position.clone();
@@ -831,6 +1080,7 @@
       } else {
         return;
       }
+      ch.userData.partMeta = getBoardPartMetadata(name);
       explodableParts.push({ obj: ch, basePos, radial, dy, t0, t1 });
     }
 
@@ -1248,14 +1498,94 @@
       }
     }
 
-    // Canvas pointer interaction (click-to-place, select placed piece, or drag placed piece to relocate!)
+    // ============================================================
+    // 5A. EXPLODED VIEW 3D PART INSPECTOR (CLICK ANY PIECE)
+    // ============================================================
+    let inspectedObj = null;
+    let inspectBoxHelper = null;
+    const partCardEl = document.getElementById('part-card');
+    const partBadgeEl = document.getElementById('part-badge');
+    const partTitleEl = document.getElementById('part-title');
+    const partFileEl = document.getElementById('part-file');
+    const partDimsEl = document.getElementById('part-dims');
+    const partColorEl = document.getElementById('part-color');
+    const partSwatchEl = document.getElementById('part-swatch');
+    const partNoteEl = document.getElementById('part-note');
+
+    function clearPartInspection() {
+      inspectedObj = null;
+      if (inspectBoxHelper) {
+        scene.remove(inspectBoxHelper);
+        inspectBoxHelper.geometry.dispose();
+        inspectBoxHelper = null;
+      }
+      partCardEl.classList.remove('visible');
+    }
+
+    function showPartInspection(targetObj, meta) {
+      clearPartInspection();
+      if (!targetObj || !meta) return;
+      inspectedObj = targetObj;
+      inspectBoxHelper = new THREE.BoxHelper(targetObj, 0xf29d6b);
+      scene.add(inspectBoxHelper);
+
+      partBadgeEl.textContent = meta.badge;
+      partBadgeEl.className = 'part-badge' + (meta.badgeClass ? ' ' + meta.badgeClass : '');
+      partTitleEl.textContent = meta.title;
+      partFileEl.textContent = meta.file;
+      partDimsEl.textContent = meta.dims;
+      partColorEl.textContent = meta.color;
+      partSwatchEl.style.background = meta.swatch;
+      partNoteEl.textContent = meta.note || '';
+      partCardEl.classList.add('visible');
+    }
+
+    document.getElementById('part-close').addEventListener('click', clearPartInspection);
+
+    function pickExplodedPart(ev) {
+      updatePointerNDC(ev);
+      raycaster.setFromCamera(pointerNDC, camera);
+      const candidates = [];
+      for (const p of explodableParts) candidates.push(p.obj);
+      for (const entry of placedMap.values()) {
+        entry.group.traverse((c) => { if (c.isMesh) candidates.push(c); });
+      }
+      const hits = raycaster.intersectObjects(candidates, false);
+      if (hits.length === 0) return null;
+      const hitMesh = hits[0].object;
+      if (hitMesh.userData.partMeta) {
+        return { obj: hitMesh, meta: hitMesh.userData.partMeta };
+      }
+      let o = hitMesh;
+      while (o && !o.userData.entry) o = o.parent;
+      if (o && o.userData.entry) {
+        const entry = o.userData.entry;
+        const def = INFRA_DEFS.find(d => d.id === entry.infraId);
+        return {
+          obj: entry.group,
+          meta: {
+            badge: '3D Printed Infrastructure',
+            badgeClass: '',
+            title: def.name,
+            file: def.printFile,
+            dims: def.dims,
+            color: `${entry.colorObj.name} PLA (${entry.colorObj.hex})`,
+            swatch: entry.colorObj.hex,
+            note: `Placed on ${entry.tile.type} (${entry.tile.num}) Hex (${entry.tile.key}) • ${def.hint}.`,
+          },
+        };
+      }
+      return null;
+    }
+
+    // Canvas pointer interaction (click-to-place, select placed piece, inspect exploded parts, or drag placed piece!)
     let canvasDownPos = null;
     let candidateMoveEntry = null;
 
     renderer.domElement.addEventListener('pointerdown', (ev) => {
       if (ev.button !== 0 || dragging) return;
       canvasDownPos = { x: ev.clientX, y: ev.clientY };
-      if (!armedInfraId) {
+      if (!armedInfraId && explodeProgress < 0.05) {
         candidateMoveEntry = pickPlacedEntry(ev);
         if (candidateMoveEntry) {
           controls.enabled = false;
@@ -1274,6 +1604,23 @@
         startDrag('move', entry.infraId, entry.colorObj, entry);
         handleDragMove(ev);
         return;
+      }
+      // Hover tooltip when in Exploded View so user knows any 3D piece is clickable!
+      if (explodeProgress > 0.05 && ev.target === renderer.domElement) {
+        const picked = pickExplodedPart(ev);
+        if (picked) {
+          renderer.domElement.style.cursor = 'pointer';
+          tooltipEl.textContent = `Inspect: ${picked.meta.title}`;
+          tooltipEl.style.left = `${ev.clientX}px`;
+          tooltipEl.style.top = `${ev.clientY}px`;
+          tooltipEl.style.display = 'block';
+        } else {
+          renderer.domElement.style.cursor = '';
+          tooltipEl.style.display = 'none';
+        }
+        return;
+      } else if (!armedInfraId) {
+        renderer.domElement.style.cursor = '';
       }
       // Show subtle ring when armed in click-to-place mode
       if (armedInfraId) {
@@ -1306,7 +1653,15 @@
         return;
       }
       if (canvasDownPos && Math.hypot(ev.clientX - canvasDownPos.x, ev.clientY - canvasDownPos.y) < 6) {
-        if (armedInfraId) {
+        if (explodeProgress > 0.05) {
+          // Click any individual 3D printed piece in Exploded View to display dimensions, file name & color!
+          const picked = pickExplodedPart(ev);
+          if (picked) {
+            showPartInspection(picked.obj, picked.meta);
+          } else {
+            clearPartInspection();
+          }
+        } else if (armedInfraId) {
           const t = pickTerrainTile(ev);
           if (t) {
             placeInfrastructure(t, armedInfraId, activeColor, Math.PI / 6);
@@ -1382,6 +1737,7 @@
         armedInfraId = null;
         renderInfraPalette();
         selectEntry(null);
+        clearPartInspection();
         setTileRings(null, false);
         tooltipEl.style.display = 'none';
       } else if ((ev.key === 'r' || ev.key === 'R') && selectedEntry) {
@@ -1464,10 +1820,19 @@
         }
       }
 
+      // Keep 3D bounding-box highlight synced with moving inspected piece during explode/scrub!
+      if (inspectBoxHelper && inspectedObj) {
+        inspectBoxHelper.update();
+      }
+      if (p < 0.03 && inspectedObj) {
+        clearPartInspection();
+        tooltipEl.style.display = 'none';
+      }
+
       // Update HUD scrubber & stage description
       explodeSlider.value = (p * 100).toFixed(1);
       explodePct.textContent = `${Math.round(p * 100)}%`;
-      explodeStageText.textContent = getStageLabel(p);
+      explodeStageText.textContent = p > 0.05 ? `${getStageLabel(p)} · Click any piece to inspect` : getStageLabel(p);
     }
 
     function setExplodeState(exploded) {
