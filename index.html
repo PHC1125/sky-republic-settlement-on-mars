@@ -2,470 +2,301 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Sky Republic - Settlement on Mars</title>
-  <style>
-    :root {
-      --bg-panel: rgba(18, 22, 30, 0.84);
-      --bg-card: rgba(255, 255, 255, 0.06);
-      --bg-card-hover: rgba(255, 255, 255, 0.13);
-      --border: rgba(255, 255, 255, 0.12);
-      --text-main: #f3f5f8;
-      --text-muted: #9aa5b6;
-      --accent: #f29d6b;
-      --accent-glow: rgba(242, 157, 107, 0.35);
-      --radius: 14px;
-    }
-    * { box-sizing: border-box; user-select: none; -webkit-user-select: none; }
-    html, body {
-      margin: 0; padding: 0; width: 100%; height: 100%;
-      overflow: hidden;
-      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
-      background: #1b1e24;
-      color: var(--text-main);
-    }
-    #canvas-wrap {
-      position: fixed; inset: 0;
-      touch-action: none;
-    }
-    canvas { display: block; width: 100%; height: 100%; }
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Sky Republic - Settlement on Mars | Interactive 3D Board Viewer</title>
+  <meta name="description" content="Explore the photorealistic Cycles-baked 3D board of Sky Republic - Settlement on Mars. Drag and drop infrastructures & astronauts in 6 pastel colors, inspect all 67 3D-printed parts in Exploded View, and share board layouts." />
+  <meta name="theme-color" content="#0d1118" />
+  <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
 
-    /* Top Header Bar */
-    .topbar {
-      position: fixed; top: 14px; left: 16px; right: 16px;
-      display: flex; align-items: center; justify-content: space-between;
-      pointer-events: none; z-index: 20; gap: 12px;
-    }
-    .brand {
-      pointer-events: auto;
-      display: flex; align-items: center; gap: 12px;
-      background: var(--bg-panel);
-      backdrop-filter: blur(14px);
-      -webkit-backdrop-filter: blur(14px);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      padding: 10px 16px;
-      box-shadow: 0 10px 30px rgba(0,0,0,0.32);
-    }
-    .brand-dot {
-      width: 34px; height: 34px; border-radius: 10px;
-      background: linear-gradient(135deg, #e77c52 0%, #c84b31 55%, #5c2824 100%);
-      display: grid; place-items: center;
-      font-weight: 800; font-size: 15px; color: #fff;
-      box-shadow: 0 4px 12px rgba(231, 124, 82, 0.4);
-      flex-shrink: 0;
-    }
-    .brand h1 {
-      margin: 0; font-size: 16px; font-weight: 700; letter-spacing: 0.3px;
-      line-height: 1.15;
-    }
-    .brand .sub {
-      font-size: 11.5px; color: var(--text-muted); margin-top: 2px;
-    }
+  <!-- Open Graph / Social Share Preview -->
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="Sky Republic - Settlement on Mars | Interactive 3D Board" />
+  <meta property="og:description" content="Interactive 3D Martian colony board game planner, animated 67-part Exploded Assembly & 3D-print Bill of Materials." />
+  <meta property="og:image" content="https://phc1125.github.io/sky-republic-settlement-on-mars/og-preview.jpg" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Sky Republic - Settlement on Mars" />
+  <meta name="twitter:description" content="Interactive 3D Martian colony board game planner & 3D-print assembly showcase." />
+  <meta name="twitter:image" content="https://phc1125.github.io/sky-republic-settlement-on-mars/og-preview.jpg" />
 
-    .cam-bar {
-      pointer-events: auto;
-      display: flex; align-items: center; gap: 6px;
-      background: var(--bg-panel);
-      backdrop-filter: blur(14px);
-      -webkit-backdrop-filter: blur(14px);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      padding: 6px;
-      box-shadow: 0 10px 30px rgba(0,0,0,0.28);
-    }
-    .btn {
-      background: var(--bg-card);
-      color: var(--text-main);
-      border: 1px solid transparent;
-      border-radius: 9px;
-      padding: 7px 11px;
-      font-size: 12px;
-      font-weight: 600;
-      cursor: pointer;
-      transition: all 0.16s ease;
-      white-space: nowrap;
-    }
-    .btn:hover { background: var(--bg-card-hover); border-color: rgba(255,255,255,0.18); }
-    .btn.active { background: rgba(242, 157, 107, 0.22); border-color: var(--accent); color: #ffd4ba; }
-    .btn.danger:hover { background: rgba(239, 83, 80, 0.25); border-color: #ef5350; color: #ffb4b2; }
-
-    /* Left Palette Sidebar */
-    .sidebar {
-      position: fixed; top: 82px; left: 16px; bottom: 16px;
-      width: 288px;
-      background: var(--bg-panel);
-      backdrop-filter: blur(16px);
-      -webkit-backdrop-filter: blur(16px);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      padding: 14px;
-      display: flex; flex-direction: column; gap: 14px;
-      overflow-y: auto;
-      z-index: 15;
-      box-shadow: 0 16px 40px rgba(0,0,0,0.36);
-      transition: transform 0.24s ease, opacity 0.24s ease;
-    }
-    .sidebar.hidden { transform: translateX(-320px); opacity: 0; pointer-events: none; }
-
-    .sec-title {
-      font-size: 11px; font-weight: 700; text-transform: uppercase;
-      letter-spacing: 0.9px; color: var(--text-muted);
-      margin-bottom: 8px;
-      display: flex; justify-content: space-between; align-items: center;
-    }
-
-    /* 6 Pastel Colors Grid */
-    .color-grid {
-      display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px;
-    }
-    .swatch {
-      display: flex; align-items: center; gap: 7px;
-      padding: 7px 8px;
-      border-radius: 10px;
-      background: var(--bg-card);
-      border: 1.5px solid transparent;
-      cursor: pointer;
-      transition: all 0.15s ease;
-    }
-    .swatch:hover { background: var(--bg-card-hover); transform: translateY(-1px); }
-    .swatch.active {
-      border-color: #fff;
-      background: rgba(255,255,255,0.14);
-      box-shadow: 0 0 0 2px rgba(255,255,255,0.12);
-    }
-    .swatch-dot {
-      width: 18px; height: 18px; border-radius: 50%;
-      flex-shrink: 0;
-      border: 1.5px solid rgba(0,0,0,0.22);
-      box-shadow: inset 0 2px 3px rgba(255,255,255,0.45);
-    }
-    .swatch span {
-      font-size: 11px; font-weight: 600; line-height: 1.1; color: #e8ecf2;
-    }
-
-    /* 5 Draggable Piece Cards (4 Infrastructures + Astronaut Player Figure) */
-    .infra-grid {
-      display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px;
-    }
-    .infra-card {
-      background: var(--bg-card);
-      border: 1.5px solid var(--border);
-      border-radius: 12px;
-      padding: 7px;
-      display: flex; flex-direction: column; align-items: center; gap: 5px;
-      cursor: grab;
-      transition: all 0.16s ease;
-      position: relative;
-      touch-action: none;
-    }
-    .infra-card.wide {
-      grid-column: 1 / -1;
-      flex-direction: row;
-      align-items: center;
-      gap: 10px;
-      padding: 7px 10px;
-    }
-    .infra-card.wide .infra-thumb-wrap {
-      width: 78px;
-      height: 58px;
-      flex-shrink: 0;
-    }
-    .infra-meta {
-      display: flex; flex-direction: column; align-items: center; gap: 2px;
-    }
-    .infra-card.wide .infra-meta {
-      align-items: flex-start;
-    }
-    .infra-card.wide .infra-name,
-    .infra-card.wide .infra-hint {
-      text-align: left;
-    }
-    .infra-card:hover {
-      background: var(--bg-card-hover);
-      border-color: var(--accent);
-      transform: translateY(-2px);
-      box-shadow: 0 8px 18px rgba(0,0,0,0.28);
-    }
-    .infra-card:active { cursor: grabbing; }
-    .infra-card.armed {
-      border-color: var(--accent);
-      background: rgba(242, 157, 107, 0.16);
-      box-shadow: 0 0 0 2px var(--accent-glow);
-    }
-    .infra-thumb-wrap {
-      width: 100%; height: 68px;
-      border-radius: 8px;
-      overflow: hidden;
-      background: radial-gradient(circle at 50% 45%, rgba(255,255,255,0.14), rgba(0,0,0,0.25));
-      display: grid; place-items: center;
-      position: relative;
-    }
-    .infra-thumb-wrap img {
-      width: 100%; height: 100%; object-fit: cover; pointer-events: none;
-    }
-    .infra-color-pill {
-      position: absolute; top: 5px; right: 5px;
-      width: 12px; height: 12px; border-radius: 50%;
-      border: 1.5px solid rgba(255,255,255,0.85);
-      box-shadow: 0 1px 4px rgba(0,0,0,0.4);
-    }
-    .infra-name {
-      font-size: 12px; font-weight: 700; text-align: center; line-height: 1.2;
-    }
-    .infra-hint {
-      font-size: 10.5px; color: var(--text-muted); text-align: center;
-    }
-
-    /* Selection Inspector Box */
-    .inspector {
-      background: rgba(255,255,255,0.05);
-      border: 1px solid var(--border);
-      border-radius: 11px;
-      padding: 10px 11px;
-      display: flex; flex-direction: column; gap: 8px;
-    }
-    .inspector-row {
-      display: flex; align-items: center; justify-content: space-between; gap: 6px;
-    }
-    .inspector-info {
-      font-size: 12px; font-weight: 600;
-    }
-    .inspector-sub {
-      font-size: 11px; color: var(--text-muted);
-    }
-    .btn-row { display: flex; gap: 6px; flex-wrap: wrap; }
-    .btn-row .btn { flex: 1; text-align: center; }
-
-    /* Footer Stats & Tips */
-    .stats-bar {
-      margin-top: auto;
-      padding-top: 8px;
-      border-top: 1px solid var(--border);
-      display: flex; flex-direction: column; gap: 8px;
-    }
-    .tip {
-      font-size: 11px; color: var(--text-muted); line-height: 1.45;
-    }
-    .tip b { color: #e2e8f0; }
-
-    /* Floating Hex Tooltip during Drag/Hover */
-    #hex-tooltip {
-      position: fixed;
-      pointer-events: none;
-      z-index: 30;
-      background: rgba(15, 19, 26, 0.90);
-      border: 1px solid rgba(255,255,255,0.18);
-      border-radius: 9px;
-      padding: 6px 10px;
-      font-size: 12px;
-      font-weight: 600;
-      color: #fff;
-      box-shadow: 0 8px 20px rgba(0,0,0,0.4);
-      transform: translate(14px, -18px);
-      display: none;
-      white-space: nowrap;
-    }
-
-    /* Bottom Exploded View Control Pill */
-    .explode-bar {
-      position: fixed;
-      left: 50%;
-      bottom: 18px;
-      transform: translateX(-50%) translateY(110px);
-      opacity: 0;
-      pointer-events: none;
-      z-index: 25;
-      background: var(--bg-panel);
-      backdrop-filter: blur(16px);
-      -webkit-backdrop-filter: blur(16px);
-      border: 1px solid var(--border);
-      border-radius: 16px;
-      padding: 10px 16px;
-      display: flex;
-      align-items: center;
-      gap: 12px;
-      box-shadow: 0 14px 36px rgba(0,0,0,0.45);
-      transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.24s ease;
-      max-width: calc(100vw - 340px);
-    }
-    .explode-bar.visible {
-      transform: translateX(-50%) translateY(0);
-      opacity: 1;
-      pointer-events: auto;
-    }
-    .explode-label {
-      display: flex; flex-direction: column; min-width: 170px;
-    }
-    .explode-label strong { font-size: 12px; color: #ffd4ba; }
-    .explode-label span { font-size: 11px; color: var(--text-muted); }
-    #explode-slider {
-      width: 180px;
-      accent-color: var(--accent);
-      cursor: pointer;
-    }
-    #explode-pct {
-      font-size: 12px; font-weight: 700; min-width: 38px; text-align: right; color: var(--text-main);
-    }
-
-    /* Right-Side 3D Part Inspector Card (Exploded View Click-to-Inspect) */
-    .part-card {
-      position: fixed;
-      top: 82px;
-      right: 16px;
-      width: 308px;
-      background: var(--bg-panel);
-      backdrop-filter: blur(18px);
-      -webkit-backdrop-filter: blur(18px);
-      border: 1px solid rgba(242, 157, 107, 0.45);
-      border-radius: var(--radius);
-      padding: 14px 15px;
-      z-index: 26;
-      box-shadow: 0 16px 40px rgba(0,0,0,0.48);
-      transform: translateX(350px);
-      opacity: 0;
-      pointer-events: none;
-      transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease;
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-    }
-    .part-card.visible {
-      transform: translateX(0);
-      opacity: 1;
-      pointer-events: auto;
-    }
-    .part-card-head {
-      display: flex; align-items: flex-start; justify-content: space-between; gap: 8px;
-    }
-    .part-badge {
-      display: inline-block;
-      font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.7px;
-      padding: 3px 7px; border-radius: 6px;
-      background: rgba(242, 157, 107, 0.2); color: #ffd4ba;
-      border: 1px solid rgba(242, 157, 107, 0.4);
-      margin-bottom: 5px;
-    }
-    .part-badge.hw {
-      background: rgba(137, 196, 244, 0.16); color: #b9dfff; border-color: rgba(137, 196, 244, 0.4);
-    }
-    .part-badge.pending {
-      background: rgba(255, 184, 112, 0.18); color: #ffd7a8; border-color: rgba(255, 184, 112, 0.45);
-    }
-    .part-title {
-      font-size: 14.5px; font-weight: 700; line-height: 1.25; color: #fff;
-    }
-    .part-close {
-      background: rgba(255,255,255,0.08); border: 1px solid var(--border);
-      color: var(--text-muted); border-radius: 8px;
-      width: 26px; height: 26px; cursor: pointer; font-size: 15px; line-height: 1;
-      display: grid; place-items: center; flex-shrink: 0;
-    }
-    .part-close:hover { background: rgba(255,255,255,0.16); color: #fff; }
-    .part-field {
-      background: rgba(255,255,255,0.045);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 8px 10px;
-      display: flex; flex-direction: column; gap: 4px;
-    }
-    .part-field-label {
-      font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.8px; color: var(--text-muted);
-    }
-    .part-field-val {
-      font-size: 12.5px; font-weight: 600; color: #f2f5f9; word-break: break-word; line-height: 1.35;
-    }
-    .part-file-code {
-      font-family: ui-monospace, 'Cascadia Code', Consolas, monospace;
-      font-size: 11.5px;
-      color: #a8d8ff;
-    }
-    .part-color-row {
-      display: flex; align-items: center; gap: 8px;
-    }
-    .part-swatch {
-      width: 18px; height: 18px; border-radius: 50%;
-      border: 1.5px solid rgba(255,255,255,0.6);
-      flex-shrink: 0;
-      box-shadow: 0 2px 6px rgba(0,0,0,0.35);
-    }
-    .part-note {
-      font-size: 11px; color: var(--text-muted); line-height: 1.4;
-    }
-
-    /* Loading Overlay */
-    #loader {
-      position: fixed; inset: 0; z-index: 100;
-      background: radial-gradient(circle at 50% 40%, #242936, #12151c);
-      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px;
-      transition: opacity 0.4s ease;
-    }
-    #loader.done { opacity: 0; pointer-events: none; }
-    .spinner {
-      width: 44px; height: 44px; border-radius: 50%;
-      border: 3.5px solid rgba(255,255,255,0.12);
-      border-top-color: var(--accent);
-      animation: spin 0.85s linear infinite;
-    }
-    @keyframes spin { to { transform: rotate(360deg); } }
-    #loader-text { font-size: 14px; color: #d5dce6; font-weight: 600; }
-    #loader-sub  { font-size: 12px; color: var(--text-muted); }
-
-    @media (max-width: 760px) {
-      .sidebar { width: 250px; }
-      .cam-bar .hide-sm { display: none; }
-    }
-  </style>
+  <link rel="stylesheet" href="./styles.css" />
 </head>
 <body>
+  <!-- Loading Overlay with Progress Bar & WebGL Fallback -->
   <div id="loader">
-    <div class="spinner"></div>
-    <div id="loader-text">Loading Sky Republic - Settlement on Mars...</div>
-    <div id="loader-sub">Preparing Cycles-baked board, playroom HDRI & 3D infrastructures</div>
+    <div class="loader-emblem">
+      <svg viewBox="0 0 64 64" width="36" height="36" fill="none">
+        <polygon points="32,6 54,19 54,45 32,58 10,45 10,19" stroke="#fff" stroke-width="3.5" stroke-linejoin="round"/>
+        <circle cx="32" cy="32" r="11" fill="#fff" opacity="0.92"/>
+      </svg>
+    </div>
+    <div class="loader-title">Sky Republic - Settlement on Mars</div>
+    <div class="loader-bar-wrap">
+      <div class="loader-bar-fill" id="loader-bar"></div>
+    </div>
+    <div class="loader-meta">
+      <span id="loader-text">Initializing 3D engine...</span>
+      <span id="loader-pct">0%</span>
+    </div>
+    <div id="loader-sub">Loading Cycles-baked board, playroom HDRI &amp; 5 playable 3D models</div>
+
+    <div id="webgl-fallback">
+      <strong style="font-size:15px;color:#ffd4ba;">WebGL 3D Rendering Unavailable</strong>
+      <p style="margin:0;font-size:12.5px;color:#b8c3d4;line-height:1.5;">
+        Your browser or device currently has WebGL disabled. Please enable hardware acceleration in browser settings or try Chrome, Edge, Firefox, or Safari.
+      </p>
+    </div>
   </div>
 
+  <!-- Full-Viewport 3D Canvas -->
   <div id="canvas-wrap"></div>
+  <div id="ruler-labels"></div>
   <div id="hex-tooltip"></div>
+  <div id="toast"></div>
 
-  <div class="topbar">
+  <!-- Floating 3D Mini-Toolbar above Selected Piece -->
+  <div id="piece-float-bar">
+    <div class="pf-colors" id="pf-colors"></div>
+    <button class="pf-btn" id="pf-rotate" title="Rotate 60° (R)">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg>
+    </button>
+    <button class="pf-btn" id="pf-dup" title="Duplicate to nearest open hex">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+    </button>
+    <button class="pf-btn danger" id="pf-del" title="Remove piece (Del)">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/></svg>
+    </button>
+  </div>
+
+  <!-- Top Segmented Icon Toolbar -->
+  <header class="topbar">
     <div class="brand">
-      <div class="brand-dot">SR</div>
+      <div class="brand-dot">
+        <svg viewBox="0 0 64 64" width="20" height="20" fill="none">
+          <polygon points="32,7 53,19.5 53,44.5 32,57 11,44.5 11,19.5" stroke="#fff" stroke-width="4.5" stroke-linejoin="round"/>
+          <circle cx="32" cy="32" r="10" fill="#fff"/>
+        </svg>
+      </div>
       <div>
         <h1>Sky Republic - Settlement on Mars</h1>
-        <div class="sub">Interactive 3D Cycles-Baked Board & Infrastructure Planner</div>
+        <div class="sub">Interactive 3D Colony Board &amp; 3D-Print Assembly Showcase</div>
       </div>
     </div>
-    <div class="cam-bar">
-      <button class="btn active" data-cam="hero">Hero View</button>
-      <button class="btn" data-cam="top">Top-Down</button>
-      <button class="btn hide-sm" data-cam="hub">Central Hub</button>
-      <button class="btn hide-sm" data-cam="side">Low Angle</button>
-      <button class="btn" id="btn-explode" title="Animate Exploded Assembly View (E)">Explode View</button>
-      <button class="btn" id="btn-autopan" title="Slowly fly around the board showcasing different angles (Space)">Auto Pan</button>
-      <button class="btn" id="btn-flat-colors" title="Toggle flat solid colors for easier viewing (F)">Flat Colors</button>
-      <button class="btn" id="btn-toggle-floor" title="Toggle Playroom Floor">Floor: Off</button>
-      <button class="btn" id="btn-toggle-ui" title="Toggle Sidebar">Hide UI</button>
+
+    <div class="toolbar-groups">
+      <!-- Views Pill -->
+      <div class="pill-group" role="group" aria-label="Camera Views">
+        <button class="btn active" data-cam="hero" title="Hero 3/4 View">Hero</button>
+        <button class="btn" data-cam="top" title="Overhead Top-Down View">Top</button>
+        <button class="btn hide-md" data-cam="hub" title="Central Hub Close-Up">Hub</button>
+        <button class="btn hide-md" data-cam="side" title="Low Angle Board View">Low</button>
+      </div>
+
+      <!-- Showcase & Inspector Pill -->
+      <div class="pill-group" role="group" aria-label="Interactive Modes">
+        <button class="btn" id="btn-explode" title="Animated Exploded Assembly & Step Guide (E)">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2l8 4.5v11L12 22l-8-4.5v-11L12 2z"/><path d="M12 12l8-4.5M12 12v10M12 12L4 7.5"/></svg>
+          <span class="btn-lbl-sm">Explode</span>
+        </button>
+        <button class="btn" id="btn-autopan" title="Cinematic Auto Pan Tour (Space)">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><polygon points="10,8 16,12 10,16" fill="currentColor" stroke="none"/></svg>
+          <span class="btn-lbl-sm">Auto Pan</span>
+        </button>
+        <button class="btn" id="btn-bom" title="3D-Printed Parts Bill of Materials & Print Spec">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="1"/><path d="M9 12h6M9 16h6"/></svg>
+          <span class="btn-lbl-sm">BOM</span>
+        </button>
+        <button class="btn" id="btn-score" title="Player Settlement & Resource Summary">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 20V10M12 20V4M6 20v-6"/></svg>
+          <span class="btn-lbl-sm">Score</span>
+        </button>
+        <button class="btn" id="btn-present" title="Branded Presentation Mode (P)">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg>
+          <span class="btn-lbl-sm">Present</span>
+        </button>
+      </div>
+
+      <!-- Display & Actions Pill -->
+      <div class="pill-group">
+        <div class="dropdown-wrap">
+          <button class="btn" id="btn-display-menu" title="Environment, Flat Colors, Bloom, Ruler, Audio & Snapshot">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg>
+            <span class="btn-lbl-sm">Display</span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" style="width:12px;height:12px;"><path d="M6 9l6 6 6-6"/></svg>
+          </button>
+
+          <div class="dropdown-menu" id="display-menu">
+            <div>
+              <div class="menu-sec">Environment Lighting</div>
+              <div class="env-seg">
+                <button class="btn active" data-env="space">Deep Space</button>
+                <button class="btn" data-env="studio">Playroom</button>
+                <button class="btn" data-env="mars">Mars Orbit</button>
+              </div>
+            </div>
+
+            <div class="menu-divider"></div>
+
+            <div style="display:flex;flex-direction:column;gap:5px;">
+              <div class="menu-toggle-row" id="tog-flat">
+                <span class="left">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/></svg>
+                  Flat Colors (F)
+                </span>
+                <span class="toggle-pill"></span>
+              </div>
+              <div class="menu-toggle-row on" id="tog-bloom">
+                <span class="left">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3z"/></svg>
+                  Hub &amp; Star Bloom
+                </span>
+                <span class="toggle-pill"></span>
+              </div>
+              <div class="menu-toggle-row" id="tog-ruler">
+                <span class="left">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 6H3v12h18V6z"/><path d="M7 6v4M11 6v3M15 6v4M19 6v3"/></svg>
+                  Scale Ruler (mm)
+                </span>
+                <span class="toggle-pill"></span>
+              </div>
+              <div class="menu-toggle-row" id="tog-floor">
+                <span class="left">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><ellipse cx="12" cy="17" rx="9" ry="4"/></svg>
+                  Playroom Floor
+                </span>
+                <span class="toggle-pill"></span>
+              </div>
+              <div class="menu-toggle-row" id="tog-audio">
+                <span class="left">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/></svg>
+                  Tactile Sound SFX
+                </span>
+                <span class="toggle-pill"></span>
+              </div>
+            </div>
+
+            <div class="menu-divider"></div>
+
+            <div>
+              <div class="menu-sec">Export &amp; Share</div>
+              <div class="menu-actions">
+                <button class="btn solid" id="btn-snap-scene" title="Download branded 2K PNG screenshot">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+                  2K PNG
+                </button>
+                <button class="btn solid" id="btn-snap-alpha" title="Download transparent-background PNG for slides">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 3v18"/></svg>
+                  Alpha PNG
+                </button>
+                <button class="btn accent" id="btn-share-url" style="grid-column:1/-1;" title="Copy shareable URL encoding current board setup">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/></svg>
+                  Copy Shareable Layout Link
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <button class="btn icon-only" id="btn-help" title="Controls & Keyboard Shortcuts (?)">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3"/><circle cx="12" cy="17" r="0.8" fill="currentColor"/></svg>
+        </button>
+        <button class="btn icon-only" id="btn-toggle-ui" title="Toggle Left Palette">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18"/></svg>
+        </button>
+      </div>
     </div>
+  </header>
+
+  <!-- First-Time Onboarding Quick Tip -->
+  <div id="onboard-toast">
+    <span><b>Quick Start:</b> Drag pieces onto any dish (Astronauts can share a tile with an infrastructure!), press <b>E</b> for Exploded Assembly, <b>F</b> for Flat Colors, or <b>?</b> for shortcuts.</span>
+    <button class="btn solid" id="btn-dismiss-onboard" style="padding:4px 9px;font-size:11px;">Got it</button>
   </div>
 
-  <div class="explode-bar" id="explode-bar">
-    <div class="explode-label">
-      <strong>Exploded Assembly</strong>
-      <span id="explode-stage-text">Full Assembled Board</span>
+  <!-- Left Interactive Palette Sidebar -->
+  <aside class="sidebar" id="sidebar">
+    <div>
+      <div class="sec-title">
+        <span>1. Player Color (6)</span>
+        <span id="active-color-label" style="color:#ffd4ba;text-transform:none;letter-spacing:0;">Pastel Blue</span>
+      </div>
+      <div class="color-grid" id="color-grid"></div>
     </div>
-    <input type="range" id="explode-slider" min="0" max="100" step="0.5" value="0" />
-    <span id="explode-pct">0%</span>
-    <button class="btn" id="btn-replay-buildup" title="Watch the full board build up layer by layer">Replay Build-Up</button>
-    <button class="btn" id="btn-collapse" title="Re-assemble board">Assemble</button>
-  </div>
 
-  <div class="part-card" id="part-card">
-    <div class="part-card-head">
+    <div>
+      <div class="sec-title">
+        <span>2. Drag Pieces to Terrain</span>
+        <span style="font-size:9.5px;text-transform:none;letter-spacing:0;color:#7e8b9f;">Co-occupancy supported</span>
+      </div>
+      <div class="infra-grid" id="infra-grid"></div>
+    </div>
+
+    <div class="inspector" id="inspector">
+      <div>
+        <div class="inspector-info" id="sel-title">No piece selected</div>
+        <div class="inspector-sub" id="sel-sub">Drag from palette or click a placed piece</div>
+      </div>
+      <div class="btn-row">
+        <button class="btn solid" id="btn-rotate" disabled>Rotate 60° (R)</button>
+        <button class="btn solid danger" id="btn-delete" disabled>Remove</button>
+      </div>
+    </div>
+
+    <div class="stats-bar">
+      <div class="sec-title" style="margin-bottom:0;">
+        <span>Board &amp; Scenarios</span>
+        <span id="placed-count" style="color:#ffd4ba;">0 Pieces</span>
+      </div>
+
+      <div class="scenario-row">
+        <select class="scenario-select" id="scenario-select" aria-label="Scenario Preset">
+          <option value="midgame">Mid-Game Trade Hub</option>
+          <option value="early">Early Colony Landing</option>
+          <option value="metropolis">Full Mars Metropolis</option>
+          <option value="empty">Empty Board</option>
+        </select>
+        <button class="btn accent" id="btn-apply-scenario">Load</button>
+      </div>
+
+      <div class="btn-row">
+        <button class="btn solid" id="btn-undo" disabled title="Undo (Ctrl+Z)">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13"/></svg>
+          Undo
+        </button>
+        <button class="btn solid" id="btn-redo" disabled title="Redo (Ctrl+Y)">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 7v6h-6"/><path d="M3 17a9 9 0 0 1 9-9 9 9 0 0 1 6 2.3L21 13"/></svg>
+          Redo
+        </button>
+        <button class="btn solid danger" id="btn-clear" title="Clear all pieces">Clear</button>
+      </div>
+
+      <div class="btn-row">
+        <button class="btn solid" id="btn-shuffle-board" title="Shuffle 18 terrains & resource markers Catan-style">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="16 3 21 3 21 8"/><line x1="4" y1="20" x2="21" y2="3"/><polyline points="21 16 21 21 16 21"/><line x1="15" y1="15" x2="21" y2="21"/><line x1="4" y1="4" x2="9" y2="9"/></svg>
+          Shuffle Tiles
+        </button>
+        <button class="btn solid" id="btn-reset-board" disabled title="Restore original canonical board layout">Reset Map</button>
+      </div>
+
+      <div class="tip">
+        <b>Tip:</b> Drop an <b>Astronaut</b> onto an occupied hex to stand beside the structure. Press <b>?</b> for all shortcuts.
+      </div>
+    </div>
+  </aside>
+
+  <!-- Mobile Bottom Drawer Toggle -->
+  <button class="mobile-drawer-btn" id="btn-mobile-drawer">
+    <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M4 15h16M4 9h16"/></svg>
+    <span>Pieces &amp; Scenarios</span>
+  </button>
+
+  <!-- Right Drawer 1: 3D Part Inspector (with Isolate / X-Ray Toggle) -->
+  <div class="right-drawer part-card" id="part-card">
+    <div class="drawer-head">
       <div>
         <div class="part-badge" id="part-badge">3D Printed Part</div>
-        <div class="part-title" id="part-title">Part Name</div>
+        <div class="drawer-title" id="part-title">Part Name</div>
       </div>
-      <button class="part-close" id="part-close" title="Close Inspector (Esc)">&times;</button>
+      <button class="close-x" id="part-close" title="Close Inspector (Esc)">&times;</button>
     </div>
     <div class="part-field">
       <div class="part-field-label">File Name</div>
@@ -477,57 +308,118 @@
     </div>
     <div class="part-field">
       <div class="part-field-label">Color / Filament</div>
-      <div class="part-color-row">
-        <div class="part-swatch" id="part-swatch"></div>
-        <div class="part-field-val" id="part-color">—</div>
+      <div class="part-field-val part-color-row">
+        <span class="part-color-dot" id="part-swatch"></span>
+        <span id="part-color">—</span>
       </div>
     </div>
     <div class="part-note" id="part-note"></div>
+    <div class="btn-row">
+      <button class="btn solid" id="btn-isolate-part" title="Ghost all other pieces to inspect this part solo">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/></svg>
+        Isolate Part
+      </button>
+      <button class="btn solid" id="btn-focus-part" title="Zoom camera toward this part">Focus</button>
+    </div>
   </div>
 
-  <aside class="sidebar" id="sidebar">
-    <div>
-      <div class="sec-title">
-        <span>1. Choose Player Color (6)</span>
-        <span id="active-color-label" style="color:#ffd4ba; text-transform:none;">Pastel Blue</span>
+  <!-- Right Drawer 2: Interactive Bill of Materials (BOM) -->
+  <div class="right-drawer" id="bom-drawer">
+    <div class="drawer-head">
+      <div>
+        <div class="drawer-title">3D-Print Bill of Materials</div>
+        <div class="drawer-sub">Click any part row to highlight &amp; inspect on board</div>
       </div>
-      <div class="color-grid" id="color-grid"></div>
+      <button class="close-x" id="bom-close">&times;</button>
     </div>
+    <div class="bom-summary-strip">
+      <div class="bom-stat"><strong>17</strong><span>3MF / STL Files</span></div>
+      <div class="bom-stat"><strong>67</strong><span>Board Parts</span></div>
+      <div class="bom-stat"><strong>920 mm</strong><span>Board Span</span></div>
+    </div>
+    <div id="bom-list" style="display:flex;flex-direction:column;gap:5px;"></div>
+  </div>
 
-    <div>
-      <div class="sec-title">
-        <span>2. Drag Pieces to Terrain</span>
+  <!-- Right Drawer 3: Player Settlement & Resource Scoreboard -->
+  <div class="right-drawer" id="score-drawer">
+    <div class="drawer-head">
+      <div>
+        <div class="drawer-title">Settlement Summary</div>
+        <div class="drawer-sub">Live piece counts &amp; resource production per color</div>
       </div>
-      <div class="infra-grid" id="infra-grid"></div>
+      <button class="close-x" id="score-close">&times;</button>
     </div>
+    <div id="score-content" style="display:flex;flex-direction:column;gap:8px;"></div>
+  </div>
 
-    <div class="inspector" id="inspector">
-      <div class="inspector-row">
+  <!-- Bottom Exploded Assembly & 6-Step Layer Guide Bar -->
+  <div class="explode-bar" id="explode-bar">
+    <div class="explode-row">
+      <div class="explode-label">
+        <strong id="explode-step-title">Exploded Assembly</strong>
+        <span id="explode-stage-text">Fully Assembled Board</span>
+      </div>
+      <input type="range" id="explode-slider" min="0" max="100" step="0.5" value="0" />
+      <span id="explode-pct">0%</span>
+      <button class="btn solid" id="btn-step-prev" title="Previous Assembly Step">‹ Prev</button>
+      <button class="btn solid" id="btn-step-next" title="Next Assembly Step">Next ›</button>
+      <button class="btn solid" id="btn-replay-buildup" title="Watch the full board build up layer by layer">Replay Build-Up</button>
+      <button class="btn accent" id="btn-collapse" title="Re-assemble board">Assemble</button>
+    </div>
+    <div class="step-strip" id="step-strip">
+      <button class="step-chip" data-step="1">1. Support Legs</button>
+      <button class="step-chip" data-step="2">2. 19 Hex Frames</button>
+      <button class="step-chip" data-step="3">3. M10 Bolts</button>
+      <button class="step-chip" data-step="4">4. Terrains &amp; Hub</button>
+      <button class="step-chip" data-step="5">5. Markers &amp; Pillars</button>
+      <button class="step-chip" data-step="6">6. Sphere &amp; Pieces</button>
+    </div>
+  </div>
+
+  <!-- Branded Presentation Mode Overlay -->
+  <div id="present-overlay">
+    <div class="present-badge">
+      <div class="brand-dot">
+        <svg viewBox="0 0 64 64" width="20" height="20" fill="none">
+          <polygon points="32,7 53,19.5 53,44.5 32,57 11,44.5 11,19.5" stroke="#fff" stroke-width="4.5" stroke-linejoin="round"/>
+          <circle cx="32" cy="32" r="10" fill="#fff"/>
+        </svg>
+      </div>
+      <div>
+        <h2>Sky Republic — Settlement on Mars</h2>
+        <p>Giant Modular 3D-Printed Martian Colony Board Game • 920 mm Span</p>
+      </div>
+    </div>
+    <button class="btn accent present-exit" id="btn-exit-present">Exit Presentation (Esc)</button>
+  </div>
+
+  <!-- Help & Keyboard Shortcuts Modal -->
+  <div id="help-modal">
+    <div class="modal-card">
+      <div class="drawer-head">
         <div>
-          <div class="inspector-info" id="sel-title">No piece selected</div>
-          <div class="inspector-sub" id="sel-sub">Drag from palette or click a placed piece</div>
+          <div class="drawer-title">Controls &amp; Keyboard Shortcuts</div>
+          <div class="drawer-sub">Sky Republic - Settlement on Mars 3D Viewer</div>
         </div>
+        <button class="close-x" id="help-close">&times;</button>
       </div>
-      <div class="btn-row">
-        <button class="btn" id="btn-rotate" disabled>Rotate 60° (R)</button>
-        <button class="btn danger" id="btn-delete" disabled>Remove (Del)</button>
+      <div class="part-note" style="color:#cfd7e5;">
+        <b>Mouse / Touch:</b> Left-drag to orbit • Scroll / pinch to zoom • Right-drag to pan • Drag cards from the palette onto any Martian dish (or click a card, then click a tile). Drop an <b>Astronaut</b> onto an occupied hex to stand right beside the infrastructure. Right-click any placed piece to remove it.
       </div>
-    </div>
-
-    <div class="stats-bar">
-      <div class="sec-title" style="margin-bottom:2px;">
-        <span>Board Status</span>
-        <span id="placed-count" style="color:#ffd4ba;">0 / 18 Terrains</span>
-      </div>
-      <div class="btn-row">
-        <button class="btn" id="btn-demo">Demo Layout</button>
-        <button class="btn danger" id="btn-clear">Clear All</button>
-      </div>
-      <div class="tip">
-        <b>Controls:</b> Drag an infrastructure or astronaut onto any Martian terrain dish, or click a card then click a hex. Drag placed pieces to relocate them. <b>Left-drag</b> to orbit, <b>scroll</b> to zoom, <b>right-drag</b> to pan, <b>Space</b> for Auto Pan, <b>E</b> for Explode View, <b>F</b> for Flat Colors.
+      <div class="kbd-grid">
+        <div class="kbd-item"><span>Auto Pan Cinematic Tour</span><kbd>Space</kbd></div>
+        <div class="kbd-item"><span>Exploded Assembly View</span><kbd>E</kbd></div>
+        <div class="kbd-item"><span>Toggle Flat Colors</span><kbd>F</kbd></div>
+        <div class="kbd-item"><span>Presentation Mode</span><kbd>P</kbd></div>
+        <div class="kbd-item"><span>Rotate Selected Piece 60°</span><kbd>R</kbd></div>
+        <div class="kbd-item"><span>Remove Selected Piece</span><kbd>Del</kbd></div>
+        <div class="kbd-item"><span>Undo Last Action</span><kbd>Ctrl+Z</kbd></div>
+        <div class="kbd-item"><span>Redo Action</span><kbd>Ctrl+Y</kbd></div>
+        <div class="kbd-item"><span>Shortcuts &amp; Guide</span><kbd>?</kbd></div>
+        <div class="kbd-item"><span>Close / Cancel / Exit</span><kbd>Esc</kbd></div>
       </div>
     </div>
-  </aside>
+  </div>
 
   <script type="importmap">
     {
@@ -537,1606 +429,6 @@
       }
     }
   </script>
-
-  <script type="module">
-    import * as THREE from 'three';
-    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-    import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-    import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
-
-    // ============================================================
-    // 1. GAME DATA: 6 PASTEL COLORS, 4 INFRASTRUCTURES, 18 TERRAINS
-    // ============================================================
-    const PASTEL_COLORS = [
-      { id: 'pastel-red',    name: 'Pastel Red',    short: 'Red',    hex: '#F28B82' },
-      { id: 'pastel-orange', name: 'Pastel Orange', short: 'Orange', hex: '#FFB870' },
-      { id: 'pastel-green',  name: 'Pastel Green',  short: 'Green',  hex: '#8AD69B' },
-      { id: 'pastel-yellow', name: 'Pastel Yellow', short: 'Yellow', hex: '#FDE178' },
-      { id: 'pastel-purple', name: 'Pastel Purple', short: 'Purple', hex: '#B798E8' },
-      { id: 'pastel-blue',   name: 'Pastel Blue',   short: 'Blue',   hex: '#89C4F4' },
-    ];
-
-    const INFRA_DEFS = [
-      { id: 'miswe_rover',    name: 'MISWE Rover',         file: './miswe_rover.glb',    icon: './miswe_rover.png',    hint: '6-Wheel Exploration', printFile: '05_Infrastructures/MISWE_Rover.3mf (.stl)', dims: '101.5 × 72.8 × 55.5 mm' },
-      { id: 'power_tower',    name: 'Power Tower Station', file: './power_tower.glb',    icon: './power_tower.png',    hint: 'Energy Generator',    printFile: '05_Infrastructures/Power_Tower_Station.3mf (.stl)', dims: '57.3 × 57.3 × 94.4 mm' },
-      { id: 'mars_excavator', name: 'Mars Excavator',      file: './mars_excavator.glb', icon: './mars_excavator.png', hint: 'Regolith Miner',      printFile: '05_Infrastructures/Mars_Excavator.3mf (.stl)', dims: '155.8 × 79.2 × 62.2 mm' },
-      { id: 'biodome',        name: 'Biodome',             file: './biodome.glb',        icon: './biodome.png',        hint: '80mm Habitat Dome',   printFile: '05_Infrastructures/Biodome_Observation_Dome.3mf (.stl)', dims: '80.0 × 80.0 × 36.0 mm' },
-      { id: 'astronaut',      name: 'Astronaut',           file: './astronaut.glb',      icon: './astronaut.png',      hint: 'Player Figure · Fits Any Tile', badge: '3D Printed Player Figure', wide: true, printFile: '06_Player_Figures/Astronaut_Player_Figure.3mf (.stl)', dims: '52.8 × 42.3 × 74.2 mm' },
-    ];
-
-    // Exact flat-top 19-hex grid coordinates matching Blender (Three.js Y-up: x=xb, y=zb, z=-yb)
-    const HEX_D = 0.1842;
-    const DISH_Y = 0.09245; // Exact floor of the 80mm circular dish inside every terrain hex
-
-    const CORNER_KEYS = new Set(['0,-2', '-2,0', '2,-2', '-2,2', '2,0', '0,2']);
-
-    const TERRAIN_TILES = [
-      { q:  0, r: -2, type: 'Ore',   num: 2, variant: 'plain' },
-      { q: -1, r: -1, type: 'Bio',   num: 2, variant: 'A' },
-      { q:  1, r: -2, type: 'Power', num: 2, variant: 'plain' },
-      { q: -2, r:  0, type: 'Water', num: 2, variant: 'plain' },
-      { q:  2, r: -2, type: 'Water', num: 2, variant: 'A' },
-      { q:  0, r: -1, type: 'Power', num: 3, variant: 'plain' },
-      { q: -1, r:  0, type: 'Ore',   num: 3, variant: 'plain' },
-      { q:  1, r: -1, type: 'Ore',   num: 3, variant: 'plain' },
-      { q: -2, r:  1, type: 'Power', num: 2, variant: 'plain' },
-      { q:  2, r: -1, type: 'Bio',   num: 2, variant: 'C' },
-      { q: -1, r:  1, type: 'Power', num: 3, variant: 'B' },
-      { q:  1, r:  0, type: 'Power', num: 3, variant: 'plain' },
-      { q:  0, r:  1, type: 'Bio',   num: 3, variant: 'plain' },
-      { q: -2, r:  2, type: 'Ore',   num: 2, variant: 'A' },
-      { q:  2, r:  0, type: 'Ore',   num: 2, variant: 'plain' },
-      { q: -1, r:  2, type: 'Bio',   num: 2, variant: 'C' },
-      { q:  1, r:  1, type: 'Power', num: 2, variant: 'plain' },
-      { q:  0, r:  2, type: 'Water', num: 2, variant: 'B' },
-    ].map((t, idx) => {
-      const xb = HEX_D * (Math.sqrt(3) / 2) * t.q;
-      const yb = HEX_D * (t.r + t.q / 2);
-      return {
-        ...t,
-        key: `${t.q},${t.r}`,
-        index: idx,
-        pos: new THREE.Vector3(xb, DISH_Y, -yb),
-      };
-    });
-    const TERRAIN_BY_KEY = new Map(TERRAIN_TILES.map(t => [t.key, t]));
-
-    // ============================================================
-    // 2. THREE.JS SCENE, RENDERER, PLAYROOM HDRI ENV & SHADOWS
-    // ============================================================
-    const wrap = document.getElementById('canvas-wrap');
-    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-    renderer.setSize(window.innerWidth, window.innerHeight);
-    renderer.outputColorSpace = THREE.SRGBColorSpace;
-    renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.02;
-    renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-    wrap.appendChild(renderer.domElement);
-
-    const scene = new THREE.Scene();
-    scene.background = new THREE.Color('#04060d');
-
-    const camera = new THREE.PerspectiveCamera(40, window.innerWidth / window.innerHeight, 0.02, 80);
-    camera.position.set(-0.10, 0.62, 1.08);
-
-    const controls = new OrbitControls(camera, renderer.domElement);
-    controls.enableDamping = true;
-    controls.dampingFactor = 0.065;
-    controls.target.set(0, 0.10, 0.01);
-    controls.minDistance = 0.28;
-    controls.maxDistance = 2.6;
-    controls.maxPolarAngle = Math.PI * 0.62;
-    controls.update();
-
-    // ============================================================
-    // 2B. DEEP SPACE NEBULA SKYBOX + FLICKERING STARFIELD + STARDUST
-    // ============================================================
-    const nebulaUniforms = { uTime: { value: 0 } };
-    const nebulaGeo = new THREE.SphereGeometry(32, 48, 32);
-    const nebulaMat = new THREE.ShaderMaterial({
-      side: THREE.BackSide,
-      depthWrite: false,
-      uniforms: nebulaUniforms,
-      vertexShader: `
-        varying vec3 vDir;
-        void main() {
-          vDir = normalize(position);
-          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-        }
-      `,
-      fragmentShader: `
-        varying vec3 vDir;
-        uniform float uTime;
-        float hash(vec3 p) {
-          p = fract(p * 0.3183099 + 0.1);
-          p *= 17.0;
-          return fract(p.x * p.y * p.z * (p.x + p.y + p.z));
-        }
-        float noise(vec3 x) {
-          vec3 i = floor(x);
-          vec3 f = fract(x);
-          f = f * f * (3.0 - 2.0 * f);
-          return mix(
-            mix(mix(hash(i + vec3(0,0,0)), hash(i + vec3(1,0,0)), f.x),
-                mix(hash(i + vec3(0,1,0)), hash(i + vec3(1,1,0)), f.x), f.y),
-            mix(mix(hash(i + vec3(0,0,1)), hash(i + vec3(1,0,1)), f.x),
-                mix(hash(i + vec3(0,1,1)), hash(i + vec3(1,1,1)), f.x), f.y),
-            f.z
-          );
-        }
-        float fbm(vec3 p) {
-          float v = 0.0; float a = 0.5;
-          for (int i = 0; i < 4; i++) {
-            v += a * noise(p);
-            p = p * 2.05 + vec3(1.7, 9.2, 3.4);
-            a *= 0.5;
-          }
-          return v;
-        }
-        void main() {
-          vec3 d = normalize(vDir);
-          // Deep obsidian space base
-          vec3 col = vec3(0.012, 0.016, 0.032);
-          // Tilted Milky Way galactic band
-          float band = exp(-pow((d.y * 0.85 + d.x * 0.35 + d.z * 0.25) * 2.6, 2.0));
-          float n1 = fbm(d * 3.2 + vec3(0.0, 0.0, uTime * 0.004));
-          float n2 = fbm(d * 6.5 - vec3(2.1, 1.3, 0.0));
-          // Deep cosmic indigo-blue nebula wisps
-          col += vec3(0.04, 0.07, 0.17) * band * smoothstep(0.32, 0.78, n1);
-          // Subtle violet & distant Martian amber stardust clouds
-          col += vec3(0.09, 0.04, 0.15) * smoothstep(0.48, 0.85, n1 * n2 * 1.45);
-          col += vec3(0.11, 0.045, 0.03) * band * smoothstep(0.55, 0.88, n2) * 0.55;
-          gl_FragColor = vec4(col, 1.0);
-        }
-      `,
-    });
-    const nebulaDome = new THREE.Mesh(nebulaGeo, nebulaMat);
-    scene.add(nebulaDome);
-
-    // 4,200 animated twinkling/flickering stars surrounding the board in 360°
-    const STAR_COUNT = 4200;
-    const starPositions = new Float32Array(STAR_COUNT * 3);
-    const starColors = new Float32Array(STAR_COUNT * 3);
-    const starSizes = new Float32Array(STAR_COUNT);
-    const starPhases = new Float32Array(STAR_COUNT);
-    const starSpeeds = new Float32Array(STAR_COUNT);
-
-    const starPalette = [
-      new THREE.Color('#ffffff'),
-      new THREE.Color('#cfe4ff'),
-      new THREE.Color('#a6cbff'),
-      new THREE.Color('#fff2d1'),
-      new THREE.Color('#ffd5a6'),
-      new THREE.Color('#e0d1ff'),
-    ];
-    for (let i = 0; i < STAR_COUNT; i++) {
-      const u = Math.random();
-      const v = Math.random();
-      const theta = 2 * Math.PI * u;
-      const phi = Math.acos(2 * v - 1);
-      const radius = 5.5 + Math.random() * 21.0;
-      starPositions[i * 3]     = radius * Math.sin(phi) * Math.cos(theta);
-      starPositions[i * 3 + 1] = radius * Math.cos(phi);
-      starPositions[i * 3 + 2] = radius * Math.sin(phi) * Math.sin(theta);
-
-      const c = starPalette[Math.floor(Math.random() * starPalette.length)];
-      starColors[i * 3] = c.r;
-      starColors[i * 3 + 1] = c.g;
-      starColors[i * 3 + 2] = c.b;
-
-      // Mix of pinpoint stars and brighter hero twinkling stars
-      const isHero = Math.random() < 0.11;
-      starSizes[i]  = isHero ? (4.8 + Math.random() * 5.2) : (1.6 + Math.random() * 2.6);
-      starPhases[i] = Math.random() * Math.PI * 2.0;
-      starSpeeds[i] = 1.4 + Math.random() * 4.6;
-    }
-
-    const starGeo = new THREE.BufferGeometry();
-    starGeo.setAttribute('position', new THREE.BufferAttribute(starPositions, 3));
-    starGeo.setAttribute('aColor',   new THREE.BufferAttribute(starColors, 3));
-    starGeo.setAttribute('aSize',    new THREE.BufferAttribute(starSizes, 1));
-    starGeo.setAttribute('aPhase',   new THREE.BufferAttribute(starPhases, 1));
-    starGeo.setAttribute('aSpeed',   new THREE.BufferAttribute(starSpeeds, 1));
-
-    const starUniforms = {
-      uTime: { value: 0 },
-      uPixelRatio: { value: Math.min(window.devicePixelRatio, 2) },
-    };
-    const starMat = new THREE.ShaderMaterial({
-      uniforms: starUniforms,
-      transparent: true,
-      depthWrite: false,
-      blending: THREE.AdditiveBlending,
-      vertexShader: `
-        attribute vec3 aColor;
-        attribute float aSize;
-        attribute float aPhase;
-        attribute float aSpeed;
-        uniform float uTime;
-        uniform float uPixelRatio;
-        varying vec3 vColor;
-        varying float vTwinkle;
-        void main() {
-          vColor = aColor;
-          float t1 = sin(uTime * aSpeed + aPhase);
-          float t2 = sin(uTime * (aSpeed * 2.13) + aPhase * 1.7);
-          vTwinkle = 0.42 + 0.38 * t1 + 0.20 * t2;
-          vec4 mvPos = modelViewMatrix * vec4(position, 1.0);
-          gl_PointSize = aSize * (0.78 + 0.38 * vTwinkle) * uPixelRatio * (12.0 / max(2.0, -mvPos.z));
-          gl_Position = projectionMatrix * mvPos;
-        }
-      `,
-      fragmentShader: `
-        varying vec3 vColor;
-        varying float vTwinkle;
-        void main() {
-          vec2 uv = gl_PointCoord - vec2(0.5);
-          float d = length(uv);
-          if (d > 0.5) discard;
-          float core = exp(-d * d * 28.0);
-          float halo = exp(-d * 6.5) * 0.55;
-          // Subtle 4-point star cross glint on brighter stars
-          float crossGlint = exp(-abs(uv.x) * 26.0) * exp(-abs(uv.y) * 6.0) + exp(-abs(uv.y) * 26.0) * exp(-abs(uv.x) * 6.0);
-          float alpha = clamp((core + halo + crossGlint * 0.25) * vTwinkle, 0.0, 1.0);
-          gl_FragColor = vec4(vColor * (1.1 + 0.4 * core), alpha);
-        }
-      `,
-    });
-    const starField = new THREE.Points(starGeo, starMat);
-    scene.add(starField);
-
-    // Subtle floating cosmic stardust motes orbiting gently around the board
-    const DUST_COUNT = 260;
-    const dustPos = new Float32Array(DUST_COUNT * 3);
-    const dustPhases = new Float32Array(DUST_COUNT);
-    for (let i = 0; i < DUST_COUNT; i++) {
-      const ang = Math.random() * Math.PI * 2;
-      const rad = 0.72 + Math.random() * 2.2;
-      dustPos[i * 3]     = Math.cos(ang) * rad;
-      dustPos[i * 3 + 1] = -0.35 + Math.random() * 1.45;
-      dustPos[i * 3 + 2] = Math.sin(ang) * rad;
-      dustPhases[i] = Math.random() * Math.PI * 2;
-    }
-    const dustGeo = new THREE.BufferGeometry();
-    dustGeo.setAttribute('position', new THREE.BufferAttribute(dustPos, 3));
-    dustGeo.setAttribute('aPhase', new THREE.BufferAttribute(dustPhases, 1));
-    const dustUniforms = { uTime: { value: 0 }, uPixelRatio: { value: Math.min(window.devicePixelRatio, 2) } };
-    const dustMat = new THREE.ShaderMaterial({
-      uniforms: dustUniforms,
-      transparent: true,
-      depthWrite: false,
-      blending: THREE.AdditiveBlending,
-      vertexShader: `
-        attribute float aPhase;
-        uniform float uTime;
-        uniform float uPixelRatio;
-        varying float vAlpha;
-        void main() {
-          vec3 p = position;
-          p.y += sin(uTime * 0.55 + aPhase) * 0.035;
-          vAlpha = 0.30 + 0.45 * (0.5 + 0.5 * sin(uTime * 2.3 + aPhase * 2.0));
-          vec4 mvPos = modelViewMatrix * vec4(p, 1.0);
-          gl_PointSize = 2.8 * uPixelRatio * (2.2 / max(0.5, -mvPos.z));
-          gl_Position = projectionMatrix * mvPos;
-        }
-      `,
-      fragmentShader: `
-        varying float vAlpha;
-        void main() {
-          float d = length(gl_PointCoord - vec2(0.5));
-          if (d > 0.5) discard;
-          float glow = exp(-d * d * 18.0);
-          gl_FragColor = vec4(vec3(0.82, 0.90, 1.0), glow * vAlpha);
-        }
-      `,
-    });
-    const starDust = new THREE.Points(dustGeo, dustMat);
-    scene.add(starDust);
-
-    // Space + Playroom balanced lighting rig for dynamic draggable PBR infrastructures & Hub Glass
-    const hemiLight = new THREE.HemisphereLight(0xdce8ff, 0x3b2c26, 0.90);
-    scene.add(hemiLight);
-
-    const keyLight = new THREE.DirectionalLight(0xfff6e8, 1.85);
-    keyLight.position.set(-1.1, 1.8, 0.9);
-    keyLight.castShadow = true;
-    keyLight.shadow.mapSize.set(2048, 2048);
-    keyLight.shadow.camera.near = 0.2;
-    keyLight.shadow.camera.far = 5.0;
-    const d = 0.68;
-    keyLight.shadow.camera.left = -d;
-    keyLight.shadow.camera.right = d;
-    keyLight.shadow.camera.top = d;
-    keyLight.shadow.camera.bottom = -d;
-    keyLight.shadow.bias = -0.0006;
-    keyLight.shadow.normalBias = 0.004;
-    scene.add(keyLight);
-
-    const fillLight = new THREE.DirectionalLight(0x8bb8ff, 0.72);
-    fillLight.position.set(1.2, 1.1, -0.8);
-    scene.add(fillLight);
-
-    // Use Playroom HDRI map for crisp PBR reflections on infrastructures & frosted Hub glass (keep space skybox as background!)
-    const pmrem = new THREE.PMREMGenerator(renderer);
-    pmrem.compileEquirectangularShader();
-    const texLoader = new THREE.TextureLoader();
-    texLoader.load('./playroom_env.jpg', (tex) => {
-      tex.mapping = THREE.EquirectangularReflectionMapping;
-      tex.colorSpace = THREE.SRGBColorSpace;
-      const envRT = pmrem.fromEquirectangular(tex);
-      scene.environment = envRT.texture;
-      pmrem.dispose();
-    });
-
-    // ============================================================
-    // 3. INTERACTIVE TERRAIN DISH TARGETS + SHADOW CATCHERS
-    // ============================================================
-    const dishTargets = [];
-    const dishRingMap = new Map();
-    const shadowCatchMat = new THREE.ShadowMaterial({ opacity: 0.28 });
-    const ringGeo = new THREE.RingGeometry(0.0365, 0.0415, 48);
-    ringGeo.rotateX(-Math.PI / 2);
-    const dishGeo = new THREE.CircleGeometry(0.0405, 36);
-    dishGeo.rotateX(-Math.PI / 2);
-
-    // Invisible hex-sized hit plane per terrain tile for forgiving, accurate snapping
-    const hitGeo = new THREE.CircleGeometry(0.088, 6);
-    hitGeo.rotateX(-Math.PI / 2);
-    const hitMat = new THREE.MeshBasicMaterial({ visible: false });
-
-    for (const tile of TERRAIN_TILES) {
-      // Dynamic shadow catcher sitting right on the dish floor so dropped pieces cast soft shadows onto the baked sand!
-      const sc = new THREE.Mesh(dishGeo, shadowCatchMat);
-      sc.position.set(tile.pos.x, tile.pos.y + 0.0005, tile.pos.z);
-      sc.receiveShadow = true;
-      scene.add(sc);
-
-      // Glowing highlight ring (visible when dragging or hovering)
-      const rMat = new THREE.MeshBasicMaterial({
-        color: 0x7ef2a6,
-        transparent: true,
-        opacity: 0.0,
-        side: THREE.DoubleSide,
-        depthWrite: false,
-      });
-      const ring = new THREE.Mesh(ringGeo, rMat);
-      ring.position.set(tile.pos.x, tile.pos.y + 0.0012, tile.pos.z);
-      scene.add(ring);
-      dishRingMap.set(tile.key, ring);
-
-      // Hit target
-      const hit = new THREE.Mesh(hitGeo, hitMat);
-      hit.position.set(tile.pos.x, tile.pos.y + 0.004, tile.pos.z);
-      hit.userData.tile = tile;
-      scene.add(hit);
-      dishTargets.push(hit);
-    }
-
-    // Selection ring around currently selected placed infrastructure
-    const selRingGeo = new THREE.RingGeometry(0.043, 0.0485, 48);
-    selRingGeo.rotateX(-Math.PI / 2);
-    const selRing = new THREE.Mesh(
-      selRingGeo,
-      new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.92, side: THREE.DoubleSide, depthWrite: false })
-    );
-    selRing.visible = false;
-    scene.add(selRing);
-
-    // ============================================================
-    // 4. LOAD CYCLES-BAKED BOARD & 4 INFRASTRUCTURE GLB MODELS
-    // ============================================================
-    const gltfLoader = new GLTFLoader();
-    const dracoLoader = new DRACOLoader();
-    dracoLoader.setDecoderPath('https://www.gstatic.com/draco/versioned/decoders/1.5.7/');
-    gltfLoader.setDRACOLoader(dracoLoader);
-    let floorMeshRef = null;
-
-    // Exploded View registry (populated when board_baked.glb loads!)
-    const explodableParts = []; // { obj, basePos, radial, dy, t0, t1 }
-    const guideLinesGroup = new THREE.Group();
-    const guideLineMat = new THREE.LineBasicMaterial({
-      color: 0x89c4f4,
-      transparent: true,
-      opacity: 0.0,
-      depthWrite: false,
-    });
-    scene.add(guideLinesGroup);
-    const guideSegments = []; // { line, topFn, botFn }
-
-    function getBoardPartMetadata(name) {
-      if (name.startsWith('Exp_Frame_')) {
-        const key = name.replace('Exp_Frame_', '').replace('_', ',');
-        const isCorner = CORNER_KEYS.has(key);
-        return isCorner ? {
-          badge: '3D Printed Part', badgeClass: '',
-          title: 'Corner Hex Frame (Leg Mount)',
-          file: '01_Board_Frames/Corner_Hex_Frame_Leg_Mount_x6.3mf (.stl)',
-          dims: '212.5 × 184.0 × 20.1 mm',
-          color: 'Dark Slate Gray PLA (#4B4F56)',
-          swatch: '#4B4F56',
-          note: `Outer corner hex (${key}) • 6× needed on board. Includes 30 mm leg counterbore & M10 bolt through-hole.`,
-        } : {
-          badge: '3D Printed Part', badgeClass: '',
-          title: 'Standard Interlocking Hex Frame',
-          file: '01_Board_Frames/Standard_Hex_Frame_x13.3mf (.stl)',
-          dims: '212.5 × 184.0 × 20.1 mm',
-          color: 'Dark Slate Gray PLA (#4B4F56)',
-          swatch: '#4B4F56',
-          note: `Hex (${key}) • 13× needed on board. Interlocks flush across all 6 flat edges with 8.2 mm inner terrain ledge.`,
-        };
-      }
-      if (name.startsWith('Exp_Terrain_')) {
-        const key = name.replace('Exp_Terrain_', '').replace('_', ',');
-        const tile = TERRAIN_BY_KEY.get(key);
-        const v = tile ? tile.variant : 'plain';
-        const vMap = {
-          plain: { label: 'Mars Terrain — Plain',           file: '02_Terrain_Tiles/Mars_Terrain_Plain.3mf (.stl)',           dims: '158.5 × 183.0 × 12.0 mm', extra: 'Smooth Martian regolith without rock outcrops.' },
-          A:     { label: 'Mars Terrain — Rocks Variant A', file: '02_Terrain_Tiles/Mars_Terrain_Rocks_Variant_A.3mf (.stl)', dims: '158.5 × 183.0 × 18.8 mm', extra: 'Includes 2 sculpted rocks on opposite left/right corners.' },
-          B:     { label: 'Mars Terrain — Rocks Variant B', file: '02_Terrain_Tiles/Mars_Terrain_Rocks_Variant_B.3mf (.stl)', dims: '158.5 × 183.0 × 19.9 mm', extra: 'Includes 2 sculpted rocks at top-center & bottom-right.' },
-          C:     { label: 'Mars Terrain — Rocks Variant C', file: '02_Terrain_Tiles/Mars_Terrain_Rocks_Variant_C.3mf (.stl)', dims: '158.5 × 183.0 × 21.5 mm', extra: 'Includes 2 larger sculpted rocks at top-left & top-right.' },
-        };
-        const info = vMap[v] || vMap.plain;
-        return {
-          badge: '3D Printed Part', badgeClass: '',
-          title: info.label,
-          file: info.file,
-          dims: info.dims,
-          color: 'Matte Mars Sand Beige PLA (#C9AE87)',
-          swatch: '#C9AE87',
-          note: `Hex (${key}) • 18× terrains total. Includes 80 mm center dish & 51 mm marker socket. ${info.extra}`,
-        };
-      }
-      if (name.startsWith('Exp_Marker_')) {
-        const key = name.replace('Exp_Marker_', '').replace('_', ',');
-        const tile = TERRAIN_BY_KEY.get(key);
-        const mType = tile ? tile.type : 'Power';
-        const mNum = tile ? tile.num : 2;
-        if (mType === 'Ore') {
-          return {
-            badge: 'Not Designed Yet', badgeClass: 'pending',
-            title: `Terrain Marker — Mars Ore (${mNum})`,
-            file: 'Not designed in 3D yet (2D placeholder disc)',
-            dims: '50.0 × 50.0 × 2.6 mm',
-            color: 'Mars Terracotta Red + White Outline (#B85234)',
-            swatch: 'linear-gradient(135deg, #b85234 60%, #ffffff 60%)',
-            note: `Hex (${key}) • 5× Ore markers on board. Design a 50 × 4.5 mm 3D disc with 2.4 mm color swap to match the other resource sets.`,
-          };
-        }
-        const mMap = {
-          Power: { file: '03_Terrain_Markers/Terrain_Markers_Power_2_and_3_x6.3mf (.stl)', color: 'Matte Black Base + Yellow PLA (#FFFF00 @ 2.4 mm)', swatch: 'linear-gradient(135deg, #1a1c20 50%, #f5d10a 50%)' },
-          Bio:   { file: '03_Terrain_Markers/Terrain_Markers_Bio_Leaf_2_and_3_x6.3mf (.stl)', color: 'Matte Black Base + Green PLA (#00AE42 @ 2.4 mm)',  swatch: 'linear-gradient(135deg, #1a1c20 50%, #00ae42 50%)' },
-          Water: { file: '03_Terrain_Markers/Terrain_Markers_Water_2_and_3_x6.3mf (.stl)', color: 'Matte Black Base + Blue PLA (#0000FF @ 2.4 mm)',   swatch: 'linear-gradient(135deg, #1a1c20 50%, #1c6ef2 50%)' },
-        };
-        const mi = mMap[mType] || mMap.Power;
-        return {
-          badge: '3D Printed Part', badgeClass: '',
-          title: `Terrain Marker — ${mType} (${mNum})`,
-          file: mi.file,
-          dims: '50.0 × 50.0 × 4.5 mm',
-          color: mi.color,
-          swatch: mi.swatch,
-          note: `Hex (${key}) • Seats snugly into the 51 mm terrain cutout. Multi-color layer filament swap at Z = 2.4 mm.`,
-        };
-      }
-      if (name === 'Exp_Hub_Tower') {
-        return {
-          badge: '3D Printed Part', badgeClass: '',
-          title: 'Central Hub — Base & Tower (1.5× Scaled)',
-          file: '04_Central_Hub/Central_Hub_Base_and_Tower.3mf (.stl)',
-          dims: '158.5 × 183.0 × 60.0 mm',
-          color: 'Charcoal Dark Gray PLA (#3B3E44)',
-          swatch: '#3B3E44',
-          note: 'Center Hex (0,0) • 1× needed. Combines the hex Catan base plate with the 1.5× scaled central command hub tower.',
-        };
-      }
-      if (name.includes('Sphere')) {
-        return {
-          badge: '3D Printed Part', badgeClass: '',
-          title: 'Central Hub — Geodesic Sphere (1.5× Scaled)',
-          file: '04_Central_Hub/Central_Hub_Geodesic_Sphere.3mf (.stl)',
-          dims: '88.3 × 87.8 × 74.9 mm',
-          color: 'Frosted Translucent White PLA (#EEF4FF)',
-          swatch: '#EEF4FF',
-          note: 'Center Hub Dome • 1× needed. Faceted geodesic sphere printed in translucent/natural filament.',
-        };
-      }
-      if (name.includes('Pillar')) {
-        return {
-          badge: '3D Printed Part', badgeClass: '',
-          title: 'Central Hub — Corner Pillar (1.5× Scaled)',
-          file: '04_Central_Hub/Central_Hub_Corner_Pillars.3mf (.stl)',
-          dims: '16.2 × 16.3 × 23.7 mm',
-          color: 'Frosted Translucent Clear/White PLA (#EEF4FF)',
-          swatch: '#EEF4FF',
-          note: 'Center Hub Pillar • 3× needed (print plate includes 5 with 2 spares). Seats into the 3 rectangular tower sockets.',
-        };
-      }
-      if (name.startsWith('Exp_Leg_')) {
-        const key = name.replace('Exp_Leg_', '').replace('_', ',');
-        return {
-          badge: 'Bought Hardware', badgeClass: 'hw',
-          title: 'Corner Support Leg',
-          file: 'Off-the-shelf Hardware (Not 3D Printed)',
-          dims: 'Ø28.0 × 85.0 mm (flared foot)',
-          color: 'Matte Black Aluminum / Rubber (#1A1C20)',
-          swatch: '#1A1C20',
-          note: `Outer corner (${key}) • 6× support legs elevate the 19-hex board off the play surface.`,
-        };
-      }
-      if (name.startsWith('Exp_Bolt_')) {
-        const key = name.replace('Exp_Bolt_', '').replace('_', ',');
-        return {
-          badge: 'Bought Hardware', badgeClass: 'hw',
-          title: 'M10 Mounting Bolt & Washer',
-          file: 'Off-the-shelf Hardware (Not 3D Printed)',
-          dims: 'M10 (pan head & washer)',
-          color: 'Brushed Stainless Steel (#D8DCE2)',
-          swatch: '#D8DCE2',
-          note: `Outer corner (${key}) • 6× M10 bolts secure each corner support leg through the corner frame mount.`,
-        };
-      }
-      return null;
-    }
-
-    function registerExplodablePart(ch) {
-      const name = ch.name || '';
-      const basePos = ch.position.clone();
-      let radial = 0.0, dy = 0.0, t0 = 0.0, t1 = 1.0;
-
-      if (name.startsWith('Exp_Leg_')) {
-        radial = 0.22; dy = -0.14; t0 = 0.00; t1 = 0.36;
-      } else if (name.startsWith('Exp_Frame_')) {
-        radial = 0.22; dy = 0.0; t0 = 0.06; t1 = 0.48;
-      } else if (name.startsWith('Exp_Bolt_')) {
-        radial = 0.22; dy = 0.068; t0 = 0.18; t1 = 0.56;
-      } else if (name.startsWith('Exp_Terrain_')) {
-        radial = 0.24; dy = 0.145; t0 = 0.26; t1 = 0.72;
-      } else if (name === 'Exp_Hub_Tower') {
-        radial = 0.0; dy = 0.145; t0 = 0.28; t1 = 0.72;
-      } else if (name.startsWith('Exp_Marker_')) {
-        radial = 0.24; dy = 0.245; t0 = 0.46; t1 = 0.86;
-      } else if (name.includes('Pillar')) {
-        radial = 0.36; dy = 0.265; t0 = 0.52; t1 = 0.90;
-      } else if (name.includes('Sphere')) {
-        radial = 0.0; dy = 0.355; t0 = 0.62; t1 = 1.00;
-      } else {
-        return;
-      }
-      ch.userData.partMeta = getBoardPartMetadata(name);
-      explodableParts.push({ obj: ch, basePos, radial, dy, t0, t1 });
-    }
-
-    function buildAssemblyGuideLines() {
-      // Subtle CAD-style vertical guide lines on the Central Hub stack & 6 Corner Leg->Bolt stacks
-      const spherePart = explodableParts.find(p => p.obj.name.includes('Sphere'));
-      const centerFrame = explodableParts.find(p => p.obj.name === 'Exp_Frame_0_0');
-      if (spherePart && centerFrame) {
-        addGuidePair(centerFrame.obj, spherePart.obj);
-      }
-      for (const leg of explodableParts.filter(p => p.obj.name.startsWith('Exp_Leg_'))) {
-        const suffix = leg.obj.name.replace('Exp_Leg_', '');
-        const bolt = explodableParts.find(p => p.obj.name === 'Exp_Bolt_' + suffix);
-        if (bolt) addGuidePair(leg.obj, bolt.obj);
-      }
-    }
-
-    function addGuidePair(botObj, topObj) {
-      const geo = new THREE.BufferGeometry().setFromPoints([botObj.position.clone(), topObj.position.clone()]);
-      const line = new THREE.Line(geo, guideLineMat);
-      guideLinesGroup.add(line);
-      guideSegments.push({ line, botObj, topObj });
-    }
-    const infraTemplates = new Map();
-    const placedMap = new Map(); // tile.key -> { group, tile, infraId, colorId, rotY, animT }
-    const placedGroup = new THREE.Group();
-    scene.add(placedGroup);
-
-    const loaderEl = document.getElementById('loader');
-    const loaderText = document.getElementById('loader-text');
-
-    function loadGLB(url) {
-      return new Promise((resolve, reject) => {
-        gltfLoader.load(url, resolve, undefined, reject);
-      });
-    }
-
-    let flatColorMode = false;
-    let boardRootRef = null;
-
-    function createFlatBoardMaterial(name, bakedMat) {
-      if (name.includes('Floor') || name === 'Circle') {
-        return new THREE.MeshLambertMaterial({ color: 0xcbd2dc });
-      }
-      // Keep resource markers readable (black disc + yellow/green/blue/ore icons & numbers)
-      if (name.startsWith('Exp_Marker_')) {
-        return bakedMat;
-      }
-      if (name.startsWith('Exp_Frame_')) {
-        return new THREE.MeshLambertMaterial({ color: 0x5c626e });
-      }
-      if (name.startsWith('Exp_Terrain_')) {
-        return new THREE.MeshLambertMaterial({ color: 0xe2cca5 });
-      }
-      if (name === 'Exp_Hub_Tower') {
-        return new THREE.MeshLambertMaterial({ color: 0x545a66 });
-      }
-      if (name.includes('Sphere')) {
-        return new THREE.MeshLambertMaterial({ color: 0xf4f7fc, flatShading: true });
-      }
-      if (name.includes('Pillar')) {
-        return new THREE.MeshLambertMaterial({ color: 0xf4f7fc });
-      }
-      if (name.startsWith('Exp_Leg_')) {
-        return new THREE.MeshLambertMaterial({ color: 0x2b3038 });
-      }
-      if (name.startsWith('Exp_Bolt_')) {
-        return new THREE.MeshLambertMaterial({ color: 0xdde2e8 });
-      }
-      return new THREE.MeshLambertMaterial({ color: 0x9aa3b2 });
-    }
-
-    function createPastelMaterial(hexColor, isGhost = false) {
-      if (flatColorMode && !isGhost) {
-        return new THREE.MeshLambertMaterial({
-          color: new THREE.Color(hexColor),
-        });
-      }
-      return new THREE.MeshPhysicalMaterial({
-        color: new THREE.Color(hexColor),
-        roughness: isGhost ? 0.35 : 0.40,
-        metalness: 0.02,
-        clearcoat: 0.14,
-        clearcoatRoughness: 0.35,
-        envMapIntensity: 0.85,
-        transparent: isGhost,
-        opacity: isGhost ? 0.58 : 1.0,
-        depthWrite: !isGhost,
-      });
-    }
-
-    function instantiateInfra(infraId, colorHex, isGhost = false) {
-      const tpl = infraTemplates.get(infraId);
-      const clone = tpl.clone(true);
-      const mat = createPastelMaterial(colorHex, isGhost);
-      clone.traverse((ch) => {
-        if (ch.isMesh) {
-          ch.material = mat;
-          ch.castShadow = !isGhost;
-          ch.receiveShadow = !isGhost;
-        }
-      });
-      return clone;
-    }
-
-    async function loadAllAssets() {
-      try {
-        loaderText.textContent = 'Loading Cycles-baked board & playroom floor...';
-        const boardGltf = await loadGLB('./board_baked.glb');
-        const boardRoot = boardGltf.scene;
-        boardRootRef = boardRoot;
-        boardRoot.traverse((ch) => {
-          if (ch.isMesh) {
-            if (ch.name.includes('Floor') || ch.name === 'Circle') {
-              floorMeshRef = ch;
-              ch.visible = false; // Float board in deep starry space by default (toggleable via "Floor" button)
-            }
-            // Preserve exact Cycles-baked unlit colors without double tone-mapping on unlit meshes
-            if (ch.material && ch.material.isMeshBasicMaterial) {
-              ch.material.toneMapped = false;
-            }
-            // Enhance Central Hub frosted geodesic sphere & translucent pillars with luminous cosmic glass sheen
-            if (ch.name.includes('Sphere') || ch.name.includes('Pillar')) {
-              const isSphere = ch.name.includes('Sphere');
-              ch.material = new THREE.MeshPhysicalMaterial({
-                color: new THREE.Color('#eef4ff'),
-                roughness: isSphere ? 0.22 : 0.18,
-                metalness: 0.0,
-                transmission: isSphere ? 0.50 : 0.62,
-                thickness: 0.05,
-                ior: 1.46,
-                emissive: new THREE.Color('#c8deff'),
-                emissiveIntensity: isSphere ? 0.32 : 0.16,
-                envMapIntensity: 1.1,
-                flatShading: isSphere,
-              });
-            }
-            // Store both photorealistic Cycles-baked material and crisp Flat Colors material
-            ch.userData.bakedMat = ch.material;
-            ch.userData.flatMat = createFlatBoardMaterial(ch.name, ch.material);
-            if (flatColorMode) ch.material = ch.userData.flatMat;
-            // Register every physical part for animated Exploded View
-            if (!ch.name.includes('Floor') && ch.name !== 'Circle') {
-              registerExplodablePart(ch);
-            }
-          }
-        });
-        scene.add(boardRoot);
-        buildAssemblyGuideLines();
-
-        for (let i = 0; i < INFRA_DEFS.length; i++) {
-          const def = INFRA_DEFS[i];
-          loaderText.textContent = `Loading ${def.name} (${i + 1}/${INFRA_DEFS.length})...`;
-          const gltf = await loadGLB(def.file);
-          infraTemplates.set(def.id, gltf.scene);
-        }
-
-        loaderEl.classList.add('done');
-      } catch (err) {
-        console.error(err);
-        loaderText.textContent = 'Failed to load 3D assets.';
-        document.getElementById('loader-sub').textContent =
-          'If opened via file://, run Start_Viewer.bat or serve this folder over HTTP.';
-      }
-    }
-
-    // ============================================================
-    // 5. STATE, PLACEMENT, DRAG-AND-DROP & UI INTERACTION
-    // ============================================================
-    let activeColor = PASTEL_COLORS[5]; // Default: Pastel Blue
-    let armedInfraId = null;
-    let selectedEntry = null;
-
-    // Drag state (works both from palette AND moving an already-placed piece!)
-    let dragging = null; // { mode: 'new'|'move', infraId, colorObj, ghost, fromEntry? }
-    let hoveredTile = null;
-
-    const raycaster = new THREE.Raycaster();
-    const pointerNDC = new THREE.Vector2();
-    const boardPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -DISH_Y);
-    const tooltipEl = document.getElementById('hex-tooltip');
-
-    function updatePointerNDC(ev) {
-      const rect = renderer.domElement.getBoundingClientRect();
-      pointerNDC.x = ((ev.clientX - rect.left) / rect.width) * 2 - 1;
-      pointerNDC.y = -((ev.clientY - rect.top) / rect.height) * 2 + 1;
-    }
-
-    function pickTerrainTile(ev) {
-      updatePointerNDC(ev);
-      raycaster.setFromCamera(pointerNDC, camera);
-      const hits = raycaster.intersectObjects(dishTargets, false);
-      if (hits.length > 0) return hits[0].object.userData.tile;
-      // Fallback: nearest terrain tile within 92mm on dish plane
-      const pt = new THREE.Vector3();
-      if (raycaster.ray.intersectPlane(boardPlane, pt)) {
-        let best = null, bestDist = 0.094;
-        for (const t of TERRAIN_TILES) {
-          const d = Math.hypot(pt.x - t.pos.x, pt.z - t.pos.z);
-          if (d < bestDist) { bestDist = d; best = t; }
-        }
-        return best;
-      }
-      return null;
-    }
-
-    function pickPlacedEntry(ev) {
-      updatePointerNDC(ev);
-      raycaster.setFromCamera(pointerNDC, camera);
-      const meshes = [];
-      for (const entry of placedMap.values()) {
-        entry.group.traverse((c) => { if (c.isMesh) meshes.push(c); });
-      }
-      const hits = raycaster.intersectObjects(meshes, false);
-      if (hits.length === 0) return null;
-      let o = hits[0].object;
-      while (o && !o.userData.entry) o = o.parent;
-      return o ? o.userData.entry : null;
-    }
-
-    function placeInfrastructure(tile, infraId, colorObj, rotY = 0) {
-      // Remove existing piece on that tile if present
-      if (placedMap.has(tile.key)) {
-        removeEntry(placedMap.get(tile.key));
-      }
-      const model = instantiateInfra(infraId, colorObj.hex, false);
-      const group = new THREE.Group();
-      group.position.copy(tile.pos);
-      group.rotation.y = rotY;
-      group.add(model);
-
-      const entry = {
-        group,
-        tile,
-        infraId,
-        colorObj,
-        rotY,
-        animT: 0.0,
-      };
-      group.userData.entry = entry;
-      placedGroup.add(group);
-      placedMap.set(tile.key, entry);
-      selectEntry(entry);
-      updateCounts();
-      return entry;
-    }
-
-    function removeEntry(entry) {
-      if (!entry) return;
-      placedGroup.remove(entry.group);
-      placedMap.delete(entry.tile.key);
-      if (selectedEntry === entry) selectEntry(null);
-      updateCounts();
-    }
-
-    function selectEntry(entry) {
-      selectedEntry = entry;
-      const title = document.getElementById('sel-title');
-      const sub = document.getElementById('sel-sub');
-      const btnRot = document.getElementById('btn-rotate');
-      const btnDel = document.getElementById('btn-delete');
-      if (entry) {
-        const def = INFRA_DEFS.find(d => d.id === entry.infraId);
-        title.textContent = `${def.name}`;
-        sub.textContent = `${entry.colorObj.name} • ${entry.tile.type} (${entry.tile.num}) Hex`;
-        btnRot.disabled = false;
-        btnDel.disabled = false;
-        selRing.position.set(entry.tile.pos.x, entry.tile.pos.y + 0.0016, entry.tile.pos.z);
-        selRing.material.color.set(entry.colorObj.hex);
-        selRing.visible = true;
-      } else {
-        title.textContent = 'No piece selected';
-        sub.textContent = armedInfraId
-          ? `Click any terrain hex to place ${INFRA_DEFS.find(d => d.id === armedInfraId).name}`
-          : 'Drag from palette or click a placed piece';
-        btnRot.disabled = true;
-        btnDel.disabled = true;
-        selRing.visible = false;
-      }
-    }
-
-    function recolorEntry(entry, colorObj) {
-      entry.colorObj = colorObj;
-      entry.group.traverse((c) => {
-        if (c.isMesh && c.material) c.material.color.set(colorObj.hex);
-      });
-      selectEntry(entry);
-    }
-
-    function updateCounts() {
-      document.getElementById('placed-count').textContent = `${placedMap.size} / 18 Terrains`;
-    }
-
-    function setTileRings(activeTile, isDragging) {
-      for (const tile of TERRAIN_TILES) {
-        const ring = dishRingMap.get(tile.key);
-        if (activeTile && tile.key === activeTile.key) {
-          const occupied = placedMap.has(tile.key) && (!dragging || !dragging.fromEntry || dragging.fromEntry.tile.key !== tile.key);
-          ring.material.color.set(occupied ? 0xffc864 : 0x6cf5a2);
-          ring.material.opacity = 0.92;
-        } else if (isDragging || armedInfraId) {
-          ring.material.color.set(0xffffff);
-          ring.material.opacity = placedMap.has(tile.key) ? 0.10 : 0.26;
-        } else {
-          ring.material.opacity = 0.0;
-        }
-      }
-    }
-
-    function startDrag(mode, infraId, colorObj, fromEntry = null) {
-      if (!infraTemplates.has(infraId)) return;
-      if (autoPanActive) setAutoPan(false);
-      if (explodeProgress > 0.01 || explodeTarget > 0.01) setExplodeState(false);
-      if (dragging && dragging.ghost) scene.remove(dragging.ghost);
-      const ghost = instantiateInfra(infraId, colorObj.hex, true);
-      ghost.visible = false;
-      if (fromEntry) ghost.rotation.y = fromEntry.rotY;
-      scene.add(ghost);
-      dragging = { mode, infraId, colorObj, ghost, fromEntry };
-      controls.enabled = false;
-      if (fromEntry) fromEntry.group.visible = false;
-      setTileRings(null, true);
-    }
-
-    function endDrag(ev, commit) {
-      if (!dragging) return;
-      const tile = commit ? pickTerrainTile(ev) : null;
-      if (dragging.ghost) scene.remove(dragging.ghost);
-
-      if (commit && tile) {
-        const rot = dragging.fromEntry ? dragging.fromEntry.rotY : Math.PI / 6;
-        if (dragging.fromEntry) {
-          const oldEntry = dragging.fromEntry;
-          oldEntry.group.visible = true;
-          removeEntry(oldEntry);
-        }
-        placeInfrastructure(tile, dragging.infraId, dragging.colorObj, rot);
-      } else if (dragging.fromEntry) {
-        // Restore original piece if dropped outside board
-        dragging.fromEntry.group.visible = true;
-        selectEntry(dragging.fromEntry);
-      }
-
-      dragging = null;
-      hoveredTile = null;
-      controls.enabled = true;
-      tooltipEl.style.display = 'none';
-      setTileRings(null, false);
-    }
-
-    // Build 6 Pastel Color Swatches
-    const colorGrid = document.getElementById('color-grid');
-    function renderSwatches() {
-      colorGrid.innerHTML = '';
-      for (const col of PASTEL_COLORS) {
-        const el = document.createElement('div');
-        el.className = 'swatch' + (col.id === activeColor.id ? ' active' : '');
-        el.innerHTML = `<div class="swatch-dot" style="background:${col.hex}"></div><span>${col.short}</span>`;
-        el.title = col.name;
-        el.addEventListener('click', () => {
-          activeColor = col;
-          document.getElementById('active-color-label').textContent = col.name;
-          renderSwatches();
-          updateInfraPills();
-          if (selectedEntry) recolorEntry(selectedEntry, col);
-        });
-        colorGrid.appendChild(el);
-      }
-    }
-
-    // Build 4 Infrastructure Palette Cards (Drag & Drop + Click-to-Arm)
-    const infraGrid = document.getElementById('infra-grid');
-    function updateInfraPills() {
-      document.querySelectorAll('.infra-color-pill').forEach((el) => {
-        el.style.background = activeColor.hex;
-      });
-    }
-
-    function renderInfraPalette() {
-      infraGrid.innerHTML = '';
-      for (const def of INFRA_DEFS) {
-        const card = document.createElement('div');
-        card.className = 'infra-card' + (def.wide ? ' wide' : '') + (armedInfraId === def.id ? ' armed' : '');
-        card.dataset.infraId = def.id;
-        card.innerHTML = `
-          <div class="infra-thumb-wrap">
-            <img src="${def.icon}" alt="${def.name}" draggable="false" />
-            <div class="infra-color-pill" style="background:${activeColor.hex}"></div>
-          </div>
-          <div class="infra-meta">
-            <div class="infra-name">${def.name}</div>
-            <div class="infra-hint">${def.hint}</div>
-          </div>
-        `;
-
-        // Pointer-based drag from palette straight onto 3D board!
-        let downX = 0, downY = 0, didDrag = false;
-        card.addEventListener('pointerdown', (ev) => {
-          if (ev.button !== 0) return;
-          ev.preventDefault();
-          downX = ev.clientX; downY = ev.clientY; didDrag = false;
-
-          const onMove = (mv) => {
-            if (!didDrag && Math.hypot(mv.clientX - downX, mv.clientY - downY) > 6) {
-              didDrag = true;
-              armedInfraId = null;
-              renderInfraPalette();
-              startDrag('new', def.id, activeColor);
-            }
-            if (didDrag) handleDragMove(mv);
-          };
-          const onUp = (up) => {
-            window.removeEventListener('pointermove', onMove);
-            window.removeEventListener('pointerup', onUp);
-            if (didDrag) {
-              endDrag(up, true);
-            } else {
-              // Toggle click-to-place arm mode
-              armedInfraId = (armedInfraId === def.id) ? null : def.id;
-              renderInfraPalette();
-              selectEntry(null);
-              setTileRings(null, false);
-            }
-          };
-          window.addEventListener('pointermove', onMove);
-          window.addEventListener('pointerup', onUp);
-        });
-
-        infraGrid.appendChild(card);
-      }
-    }
-
-    function handleDragMove(ev) {
-      if (!dragging) return;
-      const tile = pickTerrainTile(ev);
-      hoveredTile = tile;
-      setTileRings(tile, true);
-
-      if (tile) {
-        dragging.ghost.visible = true;
-        dragging.ghost.position.set(tile.pos.x, tile.pos.y + 0.002, tile.pos.z);
-        const occ = placedMap.has(tile.key) && (!dragging.fromEntry || dragging.fromEntry.tile.key !== tile.key);
-        const def = INFRA_DEFS.find(d => d.id === dragging.infraId);
-        tooltipEl.textContent = occ
-          ? `Replace on ${tile.type} (${tile.num}) • ${def.name}`
-          : `Drop ${def.name} → ${tile.type} (${tile.num})`;
-        tooltipEl.style.left = `${ev.clientX}px`;
-        tooltipEl.style.top = `${ev.clientY}px`;
-        tooltipEl.style.display = 'block';
-      } else {
-        // Float ghost along board plane smoothly even off-hex
-        updatePointerNDC(ev);
-        raycaster.setFromCamera(pointerNDC, camera);
-        const pt = new THREE.Vector3();
-        if (raycaster.ray.intersectPlane(boardPlane, pt)) {
-          dragging.ghost.visible = true;
-          dragging.ghost.position.set(pt.x, DISH_Y + 0.02, pt.z);
-        } else {
-          dragging.ghost.visible = false;
-        }
-        tooltipEl.style.display = 'none';
-      }
-    }
-
-    // ============================================================
-    // 5A. EXPLODED VIEW 3D PART INSPECTOR (CLICK ANY PIECE)
-    // ============================================================
-    let inspectedObj = null;
-    let inspectBoxHelper = null;
-    const partCardEl = document.getElementById('part-card');
-    const partBadgeEl = document.getElementById('part-badge');
-    const partTitleEl = document.getElementById('part-title');
-    const partFileEl = document.getElementById('part-file');
-    const partDimsEl = document.getElementById('part-dims');
-    const partColorEl = document.getElementById('part-color');
-    const partSwatchEl = document.getElementById('part-swatch');
-    const partNoteEl = document.getElementById('part-note');
-
-    function clearPartInspection() {
-      inspectedObj = null;
-      if (inspectBoxHelper) {
-        scene.remove(inspectBoxHelper);
-        inspectBoxHelper.geometry.dispose();
-        inspectBoxHelper = null;
-      }
-      partCardEl.classList.remove('visible');
-    }
-
-    function showPartInspection(targetObj, meta) {
-      clearPartInspection();
-      if (!targetObj || !meta) return;
-      inspectedObj = targetObj;
-      inspectBoxHelper = new THREE.BoxHelper(targetObj, 0xf29d6b);
-      scene.add(inspectBoxHelper);
-
-      partBadgeEl.textContent = meta.badge;
-      partBadgeEl.className = 'part-badge' + (meta.badgeClass ? ' ' + meta.badgeClass : '');
-      partTitleEl.textContent = meta.title;
-      partFileEl.textContent = meta.file;
-      partDimsEl.textContent = meta.dims;
-      partColorEl.textContent = meta.color;
-      partSwatchEl.style.background = meta.swatch;
-      partNoteEl.textContent = meta.note || '';
-      partCardEl.classList.add('visible');
-    }
-
-    document.getElementById('part-close').addEventListener('click', clearPartInspection);
-
-    function pickExplodedPart(ev) {
-      updatePointerNDC(ev);
-      raycaster.setFromCamera(pointerNDC, camera);
-      const candidates = [];
-      for (const p of explodableParts) candidates.push(p.obj);
-      for (const entry of placedMap.values()) {
-        entry.group.traverse((c) => { if (c.isMesh) candidates.push(c); });
-      }
-      const hits = raycaster.intersectObjects(candidates, false);
-      if (hits.length === 0) return null;
-      const hitMesh = hits[0].object;
-      if (hitMesh.userData.partMeta) {
-        return { obj: hitMesh, meta: hitMesh.userData.partMeta };
-      }
-      let o = hitMesh;
-      while (o && !o.userData.entry) o = o.parent;
-      if (o && o.userData.entry) {
-        const entry = o.userData.entry;
-        const def = INFRA_DEFS.find(d => d.id === entry.infraId);
-        return {
-          obj: entry.group,
-          meta: {
-            badge: def.badge || '3D Printed Infrastructure',
-            badgeClass: '',
-            title: def.name,
-            file: def.printFile,
-            dims: def.dims,
-            color: `${entry.colorObj.name} PLA (${entry.colorObj.hex})`,
-            swatch: entry.colorObj.hex,
-            note: `Placed on ${entry.tile.type} (${entry.tile.num}) Hex (${entry.tile.key}) • ${def.hint}.`,
-          },
-        };
-      }
-      return null;
-    }
-
-    // Canvas pointer interaction (click-to-place, select placed piece, inspect exploded parts, or drag placed piece!)
-    let canvasDownPos = null;
-    let candidateMoveEntry = null;
-
-    renderer.domElement.addEventListener('pointerdown', (ev) => {
-      if (ev.button !== 0 || dragging) return;
-      canvasDownPos = { x: ev.clientX, y: ev.clientY };
-      if (!armedInfraId && explodeProgress < 0.05) {
-        candidateMoveEntry = pickPlacedEntry(ev);
-        if (candidateMoveEntry) {
-          controls.enabled = false;
-        }
-      }
-    });
-
-    window.addEventListener('pointermove', (ev) => {
-      if (dragging) {
-        handleDragMove(ev);
-        return;
-      }
-      if (candidateMoveEntry && canvasDownPos && Math.hypot(ev.clientX - canvasDownPos.x, ev.clientY - canvasDownPos.y) > 7) {
-        const entry = candidateMoveEntry;
-        candidateMoveEntry = null;
-        startDrag('move', entry.infraId, entry.colorObj, entry);
-        handleDragMove(ev);
-        return;
-      }
-      // Hover tooltip when in Exploded View so user knows any 3D piece is clickable!
-      if (explodeProgress > 0.05 && ev.target === renderer.domElement) {
-        const picked = pickExplodedPart(ev);
-        if (picked) {
-          renderer.domElement.style.cursor = 'pointer';
-          tooltipEl.textContent = `Inspect: ${picked.meta.title}`;
-          tooltipEl.style.left = `${ev.clientX}px`;
-          tooltipEl.style.top = `${ev.clientY}px`;
-          tooltipEl.style.display = 'block';
-        } else {
-          renderer.domElement.style.cursor = '';
-          tooltipEl.style.display = 'none';
-        }
-        return;
-      } else if (!armedInfraId) {
-        renderer.domElement.style.cursor = '';
-      }
-      // Show subtle ring when armed in click-to-place mode
-      if (armedInfraId) {
-        const t = pickTerrainTile(ev);
-        setTileRings(t, false);
-        if (t) {
-          const def = INFRA_DEFS.find(d => d.id === armedInfraId);
-          tooltipEl.textContent = `Click to place ${def.name} on ${t.type} (${t.num})`;
-          tooltipEl.style.left = `${ev.clientX}px`;
-          tooltipEl.style.top = `${ev.clientY}px`;
-          tooltipEl.style.display = 'block';
-        } else {
-          tooltipEl.style.display = 'none';
-        }
-      }
-    });
-
-    window.addEventListener('pointerup', (ev) => {
-      if (dragging && dragging.mode === 'move') {
-        endDrag(ev, true);
-        canvasDownPos = null;
-        return;
-      }
-      if (candidateMoveEntry) {
-        // Simple click on an existing piece -> select it
-        selectEntry(candidateMoveEntry);
-        candidateMoveEntry = null;
-        controls.enabled = true;
-        canvasDownPos = null;
-        return;
-      }
-      if (canvasDownPos && Math.hypot(ev.clientX - canvasDownPos.x, ev.clientY - canvasDownPos.y) < 6) {
-        if (explodeProgress > 0.05) {
-          // Click any individual 3D printed piece in Exploded View to display dimensions, file name & color!
-          const picked = pickExplodedPart(ev);
-          if (picked) {
-            showPartInspection(picked.obj, picked.meta);
-          } else {
-            clearPartInspection();
-          }
-        } else if (armedInfraId) {
-          const t = pickTerrainTile(ev);
-          if (t) {
-            placeInfrastructure(t, armedInfraId, activeColor, Math.PI / 6);
-          }
-        } else {
-          const hitEntry = pickPlacedEntry(ev);
-          selectEntry(hitEntry);
-        }
-      }
-      canvasDownPos = null;
-    });
-
-    // Right-click on a placed piece to quickly remove it
-    renderer.domElement.addEventListener('contextmenu', (ev) => {
-      const hitEntry = pickPlacedEntry(ev);
-      if (hitEntry) {
-        ev.preventDefault();
-        removeEntry(hitEntry);
-      }
-    });
-
-    // Buttons & Keyboard Shortcuts
-    document.getElementById('btn-rotate').addEventListener('click', () => {
-      if (!selectedEntry) return;
-      selectedEntry.rotY += Math.PI / 3;
-      selectedEntry.group.rotation.y = selectedEntry.rotY;
-    });
-    document.getElementById('btn-delete').addEventListener('click', () => {
-      if (selectedEntry) removeEntry(selectedEntry);
-    });
-    document.getElementById('btn-clear').addEventListener('click', () => {
-      for (const e of Array.from(placedMap.values())) removeEntry(e);
-    });
-    document.getElementById('btn-demo').addEventListener('click', () => {
-      for (const e of Array.from(placedMap.values())) removeEntry(e);
-      const demoSpecs = [
-        { key: '0,-2',  infra: 'miswe_rover',    color: 5, rot: 0.4 },  // Pastel Blue
-        { key: '-1,-1', infra: 'astronaut',      color: 0, rot: 0.3 },  // Pastel Red Astronaut
-        { key: '-2,0',  infra: 'biodome',        color: 0, rot: 0.8 },  // Pastel Red
-        { key: '0,-1',  infra: 'astronaut',      color: 4, rot: -0.2 }, // Pastel Purple Astronaut
-        { key: '1,-2',  infra: 'power_tower',    color: 3, rot: 0.2 },  // Pastel Yellow
-        { key: '-1,0',  infra: 'mars_excavator', color: 4, rot: -0.5 }, // Pastel Purple
-        { key: '1,-1',  infra: 'power_tower',    color: 5, rot: 1.0 },  // Pastel Blue
-        { key: '2,-1',  infra: 'biodome',        color: 2, rot: 0.0 },  // Pastel Green
-        { key: '-1,1',  infra: 'miswe_rover',    color: 1, rot: 1.2 },  // Pastel Orange
-        { key: '1,0',   infra: 'mars_excavator', color: 3, rot: 0.7 },  // Pastel Yellow
-        { key: '1,1',   infra: 'astronaut',      color: 5, rot: -0.4 }, // Pastel Blue Astronaut
-        { key: '-1,2',  infra: 'power_tower',    color: 2, rot: -0.4 }, // Pastel Green
-        { key: '0,2',   infra: 'biodome',        color: 4, rot: 0.3 },  // Pastel Purple
-      ];
-      for (const sp of demoSpecs) {
-        const tile = TERRAIN_TILES.find(t => t.key === sp.key);
-        if (tile) placeInfrastructure(tile, sp.infra, PASTEL_COLORS[sp.color], sp.rot);
-      }
-      selectEntry(null);
-    });
-
-    const flatColorsBtn = document.getElementById('btn-flat-colors');
-    function applyFlatColorMode(enabled) {
-      flatColorMode = enabled;
-      flatColorsBtn.textContent = enabled ? 'Flat Colors: On' : 'Flat Colors';
-      flatColorsBtn.classList.toggle('active', enabled);
-
-      // Even, glare-free CAD lighting in Flat Colors mode vs. dramatic PBR lighting in Cycles-baked mode
-      hemiLight.intensity = enabled ? 1.35 : 0.90;
-      keyLight.intensity = enabled ? 1.05 : 1.85;
-      fillLight.intensity = enabled ? 0.85 : 0.72;
-
-      if (boardRootRef) {
-        boardRootRef.traverse((ch) => {
-          if (ch.isMesh && ch.userData.bakedMat && ch.userData.flatMat) {
-            ch.material = enabled ? ch.userData.flatMat : ch.userData.bakedMat;
-          }
-        });
-      }
-      for (const entry of placedMap.values()) {
-        const mat = createPastelMaterial(entry.colorObj.hex, false);
-        entry.group.traverse((c) => {
-          if (c.isMesh) {
-            c.material = mat;
-            c.castShadow = !enabled;
-          }
-        });
-      }
-    }
-    flatColorsBtn.addEventListener('click', () => applyFlatColorMode(!flatColorMode));
-
-    const floorBtn = document.getElementById('btn-toggle-floor');
-    floorBtn.addEventListener('click', () => {
-      if (!floorMeshRef) return;
-      floorMeshRef.visible = !floorMeshRef.visible;
-      floorBtn.textContent = floorMeshRef.visible ? 'Floor: On' : 'Floor: Off';
-      floorBtn.classList.toggle('active', floorMeshRef.visible);
-    });
-
-    const sidebarEl = document.getElementById('sidebar');
-    const toggleBtn = document.getElementById('btn-toggle-ui');
-    toggleBtn.addEventListener('click', () => {
-      const hidden = sidebarEl.classList.toggle('hidden');
-      toggleBtn.textContent = hidden ? 'Show UI' : 'Hide UI';
-    });
-
-    window.addEventListener('keydown', (ev) => {
-      if (ev.key === 'Escape') {
-        if (dragging) endDrag(ev, false);
-        armedInfraId = null;
-        renderInfraPalette();
-        selectEntry(null);
-        clearPartInspection();
-        setTileRings(null, false);
-        tooltipEl.style.display = 'none';
-      } else if ((ev.key === 'r' || ev.key === 'R') && selectedEntry) {
-        selectedEntry.rotY += Math.PI / 3;
-        selectedEntry.group.rotation.y = selectedEntry.rotY;
-      } else if ((ev.key === 'Delete' || ev.key === 'Backspace') && selectedEntry) {
-        removeEntry(selectedEntry);
-      } else if (ev.code === 'Space' && !ev.repeat) {
-        ev.preventDefault();
-        setAutoPan(!autoPanActive);
-      } else if ((ev.key === 'e' || ev.key === 'E') && !ev.repeat) {
-        setExplodeState(explodeTarget < 0.5);
-      } else if ((ev.key === 'f' || ev.key === 'F') && !ev.repeat) {
-        applyFlatColorMode(!flatColorMode);
-      }
-    });
-
-    // ============================================================
-    // 5B. ANIMATED EXPLODED VIEW & LAYER-BY-LAYER BUILD-UP
-    // ============================================================
-    let explodeProgress = 0.0;  // 0 = fully assembled, 1 = fully exploded
-    let explodeTarget = 0.0;
-    let explodeScrubbing = false;
-    const EXPLODE_DURATION = 3.2; // seconds for full staggered sequence
-
-    const explodeBtn = document.getElementById('btn-explode');
-    const explodeBar = document.getElementById('explode-bar');
-    const explodeSlider = document.getElementById('explode-slider');
-    const explodePct = document.getElementById('explode-pct');
-    const explodeStageText = document.getElementById('explode-stage-text');
-
-    function smoothWindow(p, t0, t1) {
-      const x = Math.max(0, Math.min(1, (p - t0) / Math.max(0.0001, t1 - t0)));
-      return x * x * (3 - 2 * x);
-    }
-
-    function getStageLabel(p) {
-      if (p < 0.03) return 'Fully Assembled Board';
-      if (p < 0.25) return 'Layer 1–2: Support Legs & 19 Interlocking Frames';
-      if (p < 0.52) return 'Layer 3–4: M10 Corner Bolts, 18 Terrains & Hub Tower';
-      if (p < 0.78) return 'Layer 5: 18 Resource Markers & 3 Hub Pillars';
-      if (p < 0.97) return 'Layer 6: Geodesic Sphere & Infrastructures';
-      return 'Full Exploded View (67 Parts)';
-    }
-
-    function applyExplodeProgress(p) {
-      for (const part of explodableParts) {
-        const k = smoothWindow(p, part.t0, part.t1);
-        part.obj.position.set(
-          part.basePos.x * (1.0 + part.radial * k),
-          part.basePos.y + part.dy * k,
-          part.basePos.z * (1.0 + part.radial * k)
-        );
-      }
-
-      // Move placed player infrastructures smoothly with their terrain hex + extra vertical lift!
-      const kInfra = smoothWindow(p, 0.62, 1.00);
-      const kRad = smoothWindow(p, 0.26, 0.72);
-      for (const entry of placedMap.values()) {
-        if (entry.animT >= 1.0) {
-          entry.group.position.set(
-            entry.tile.pos.x * (1.0 + 0.24 * kRad),
-            entry.tile.pos.y + 0.32 * kInfra,
-            entry.tile.pos.z * (1.0 + 0.24 * kRad)
-          );
-        }
-      }
-
-      // Fade dynamic dish shadows & selection ring cleanly when exploded
-      shadowCatchMat.opacity = 0.28 * Math.max(0, 1.0 - p * 4.0);
-      if (selectedEntry && p > 0.04) selRing.visible = false;
-      else if (selectedEntry && p <= 0.04) selRing.visible = true;
-
-      // Update subtle glowing vertical assembly guide lines
-      guideLineMat.opacity = Math.max(0, Math.min(0.42, (p - 0.08) * 0.55));
-      if (guideLineMat.opacity > 0.005) {
-        for (const seg of guideSegments) {
-          const posAttr = seg.line.geometry.attributes.position;
-          posAttr.setXYZ(0, seg.botObj.position.x, seg.botObj.position.y, seg.botObj.position.z);
-          posAttr.setXYZ(1, seg.topObj.position.x, seg.topObj.position.y, seg.topObj.position.z);
-          posAttr.needsUpdate = true;
-        }
-      }
-
-      // Keep 3D bounding-box highlight synced with moving inspected piece during explode/scrub!
-      if (inspectBoxHelper && inspectedObj) {
-        inspectBoxHelper.update();
-      }
-      if (p < 0.03 && inspectedObj) {
-        clearPartInspection();
-        tooltipEl.style.display = 'none';
-      }
-
-      // Update HUD scrubber & stage description
-      explodeSlider.value = (p * 100).toFixed(1);
-      explodePct.textContent = `${Math.round(p * 100)}%`;
-      explodeStageText.textContent = p > 0.05 ? `${getStageLabel(p)} · Click any piece to inspect` : getStageLabel(p);
-    }
-
-    function setExplodeState(exploded) {
-      explodeScrubbing = false;
-      explodeTarget = exploded ? 1.0 : 0.0;
-      explodeBtn.classList.toggle('active', exploded);
-      explodeBtn.textContent = exploded ? 'Assemble Board' : 'Explode View';
-      explodeBar.classList.toggle('visible', exploded || explodeProgress > 0.02);
-
-      // Gently step camera back if close so the entire 6-layer vertical stack fits gracefully in frame
-      if (exploded && !autoPanActive && camera.position.distanceTo(controls.target) < 1.75) {
-        camAnim = {
-          startPos: camera.position.clone(),
-          endPos: new THREE.Vector3(-0.22, 0.86, 1.66),
-          startTgt: controls.target.clone(),
-          endTgt: new THREE.Vector3(0.0, 0.21, 0.0),
-          t: 0,
-        };
-      }
-    }
-
-    explodeBtn.addEventListener('click', () => {
-      setExplodeState(explodeTarget < 0.5);
-    });
-
-    document.getElementById('btn-collapse').addEventListener('click', () => {
-      setExplodeState(false);
-    });
-
-    document.getElementById('btn-replay-buildup').addEventListener('click', () => {
-      // Snap to 100% exploded, then play smooth reverse build-up animation down to 0%!
-      explodeScrubbing = false;
-      explodeProgress = 1.0;
-      applyExplodeProgress(1.0);
-      explodeTarget = 0.0;
-      explodeBtn.classList.remove('active');
-      explodeBtn.textContent = 'Explode View';
-      explodeBar.classList.add('visible');
-    });
-
-    explodeSlider.addEventListener('input', () => {
-      explodeScrubbing = true;
-      explodeProgress = parseFloat(explodeSlider.value) / 100.0;
-      explodeTarget = explodeProgress;
-      applyExplodeProgress(explodeProgress);
-      const isExp = explodeProgress > 0.5;
-      explodeBtn.classList.toggle('active', isExp);
-      explodeBtn.textContent = isExp ? 'Assemble Board' : 'Explode View';
-    });
-
-    // Camera Presets & Cinematic Auto Pan Fly-Around Tour
-    const CAM_PRESETS = {
-      hero: { pos: new THREE.Vector3(-0.10, 0.62, 1.08), target: new THREE.Vector3(0.0, 0.10, 0.01) },
-      top:  { pos: new THREE.Vector3(0.0,   1.48, 0.03), target: new THREE.Vector3(0.0, 0.10, 0.0)  },
-      hub:  { pos: new THREE.Vector3(-0.16, 0.34, 0.45), target: new THREE.Vector3(0.0, 0.15, 0.0)  },
-      side: { pos: new THREE.Vector3(0.82,  0.34, 0.72), target: new THREE.Vector3(0.0, 0.11, 0.0)  },
-    };
-    let camAnim = null;
-
-    // Smooth closed spline showcase path orbiting and gliding across multiple elevations & angles
-    const autoPanPosCurve = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(-0.12, 0.58,  1.08), // 1. Hero 3/4 establishing view
-      new THREE.Vector3( 0.68, 0.28,  0.62), // 2. Low front-right skim over terrain dishes & legs
-      new THREE.Vector3( 0.36, 0.30, -0.26), // 3. Intimate Central Hub geodesic dome glide
-      new THREE.Vector3(-0.34, 0.86, -0.82), // 4. High sweeping northern vista
-      new THREE.Vector3(-0.82, 0.27, -0.18), // 5. Low western crater & rock rim flyby
-      new THREE.Vector3(-0.62, 0.48,  0.78), // 6. Wide sweeping front-left return
-    ], true, 'centripetal');
-
-    const autoPanTargetCurve = new THREE.CatmullRomCurve3([
-      new THREE.Vector3( 0.00, 0.10,  0.00),
-      new THREE.Vector3( 0.08, 0.11,  0.04),
-      new THREE.Vector3( 0.00, 0.15,  0.00),
-      new THREE.Vector3( 0.00, 0.10, -0.04),
-      new THREE.Vector3(-0.08, 0.11,  0.02),
-      new THREE.Vector3(-0.04, 0.11,  0.04),
-    ], true, 'centripetal');
-
-    const AUTO_PAN_PERIOD = 42.0; // seconds for a full unhurried cinematic tour
-    let autoPanActive = false;
-    let autoPanU = 0.0;
-    let autoPanBlend = 0.0;
-    const autoPanBtn = document.getElementById('btn-autopan');
-    const _tmpPos = new THREE.Vector3();
-    const _tmpTgt = new THREE.Vector3();
-
-    function setAutoPan(enabled) {
-      autoPanActive = enabled;
-      autoPanBtn.classList.toggle('active', enabled);
-      autoPanBtn.textContent = enabled ? 'Auto Pan: On' : 'Auto Pan';
-      if (enabled) {
-        camAnim = null;
-        document.querySelectorAll('[data-cam]').forEach(b => b.classList.remove('active'));
-        // Start from nearest point along the spline so entry is completely seamless
-        let bestU = 0, bestD = Infinity;
-        for (let i = 0; i < 60; i++) {
-          const u = i / 60;
-          const d = autoPanPosCurve.getPointAt(u, _tmpPos).distanceTo(camera.position);
-          if (d < bestD) { bestD = d; bestU = u; }
-        }
-        autoPanU = bestU;
-        autoPanBlend = 0.0;
-      }
-    }
-
-    autoPanBtn.addEventListener('click', () => setAutoPan(!autoPanActive));
-
-    // Automatically yield Auto Pan whenever the user manually orbits/pans/zooms
-    controls.addEventListener('start', () => {
-      if (autoPanActive) setAutoPan(false);
-    });
-
-    document.querySelectorAll('[data-cam]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        if (autoPanActive) setAutoPan(false);
-        document.querySelectorAll('[data-cam]').forEach(b => b.classList.remove('active'));
-        btn.classList.add('active');
-        const p = CAM_PRESETS[btn.dataset.cam];
-        camAnim = {
-          startPos: camera.position.clone(),
-          endPos: p.pos.clone(),
-          startTgt: controls.target.clone(),
-          endTgt: p.target.clone(),
-          t: 0,
-        };
-      });
-    });
-
-    window.addEventListener('resize', () => {
-      camera.aspect = window.innerWidth / window.innerHeight;
-      camera.updateProjectionMatrix();
-      renderer.setSize(window.innerWidth, window.innerHeight);
-    });
-
-    // ============================================================
-    // 6. RENDER LOOP
-    // ============================================================
-    const clock = new THREE.Clock();
-    function animate() {
-      requestAnimationFrame(animate);
-      const dt = Math.min(clock.getDelta(), 0.05);
-      const elapsed = clock.elapsedTime;
-
-      // Animate flickering stars, cosmic nebula drift, and gentle stardust parallax
-      starUniforms.uTime.value = elapsed;
-      nebulaUniforms.uTime.value = elapsed;
-      dustUniforms.uTime.value = elapsed;
-      starField.rotation.y = elapsed * 0.008;
-      starDust.rotation.y = -elapsed * 0.025;
-
-      if (camAnim) {
-        camAnim.t = Math.min(1, camAnim.t + dt * 2.4);
-        const ease = 1 - Math.pow(1 - camAnim.t, 3);
-        camera.position.lerpVectors(camAnim.startPos, camAnim.endPos, ease);
-        controls.target.lerpVectors(camAnim.startTgt, camAnim.endTgt, ease);
-        if (camAnim.t >= 1) camAnim = null;
-      } else if (autoPanActive) {
-        autoPanU = (autoPanU + dt / AUTO_PAN_PERIOD) % 1.0;
-        autoPanBlend = Math.min(1.0, autoPanBlend + dt * 1.4);
-        const smoothRate = 1 - Math.exp(-dt * (2.2 + 4.5 * autoPanBlend));
-        autoPanPosCurve.getPointAt(autoPanU, _tmpPos);
-        autoPanTargetCurve.getPointAt(autoPanU, _tmpTgt);
-        camera.position.lerp(_tmpPos, smoothRate);
-        controls.target.lerp(_tmpTgt, smoothRate);
-      }
-
-      // Smooth animated Exploded View / Build-Up progression
-      if (!explodeScrubbing && Math.abs(explodeTarget - explodeProgress) > 0.0005) {
-        const dir = explodeTarget > explodeProgress ? 1 : -1;
-        explodeProgress += dir * (dt / EXPLODE_DURATION);
-        if ((dir > 0 && explodeProgress >= explodeTarget) || (dir < 0 && explodeProgress <= explodeTarget)) {
-          explodeProgress = explodeTarget;
-          if (explodeProgress <= 0.001) {
-            explodeBar.classList.remove('visible');
-          }
-        }
-        applyExplodeProgress(explodeProgress);
-      }
-
-      // Crisp drop-in bounce animation for newly placed pieces
-      for (const entry of placedMap.values()) {
-        if (entry.animT < 1.0) {
-          entry.animT = Math.min(1.0, entry.animT + dt * 4.5);
-          const s = 1.0 + Math.sin(entry.animT * Math.PI) * 0.08 * (1 - entry.animT);
-          const lift = (1 - entry.animT) * (1 - entry.animT) * 0.028;
-          entry.group.scale.set(s, s, s);
-          entry.group.position.y = entry.tile.pos.y + lift;
-        }
-      }
-
-      controls.update();
-      renderer.render(scene, camera);
-    }
-
-    renderSwatches();
-    renderInfraPalette();
-    loadAllAssets();
-    animate();
-  </script>
+  <script type="module" src="./app.js"></script>
 </body>
 </html>
