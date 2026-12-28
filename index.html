@@ -105,10 +105,6 @@
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="1"/><path d="M9 12h6M9 16h6"/></svg>
           <span class="btn-lbl-sm">BOM</span>
         </button>
-        <button class="btn" id="btn-score" title="Player Settlement & Resource Summary">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 20V10M12 20V4M6 20v-6"/></svg>
-          <span class="btn-lbl-sm">Score</span>
-        </button>
         <button class="btn" id="btn-present" title="Branded Presentation Mode (P)">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg>
           <span class="btn-lbl-sm">Present</span>
@@ -130,7 +126,6 @@
               <div class="env-seg">
                 <button class="btn active" data-env="space">Deep Space</button>
                 <button class="btn" data-env="studio">Playroom</button>
-                <button class="btn" data-env="mars">Mars Orbit</button>
               </div>
             </div>
 
@@ -338,18 +333,6 @@
       <div class="bom-stat"><strong>920 mm</strong><span>Board Span</span></div>
     </div>
     <div id="bom-list" style="display:flex;flex-direction:column;gap:5px;"></div>
-  </div>
-
-  <!-- Right Drawer 3: Player Settlement & Resource Scoreboard -->
-  <div class="right-drawer" id="score-drawer">
-    <div class="drawer-head">
-      <div>
-        <div class="drawer-title">Settlement Summary</div>
-        <div class="drawer-sub">Live piece counts &amp; resource production per color</div>
-      </div>
-      <button class="close-x" id="score-close">&times;</button>
-    </div>
-    <div id="score-content" style="display:flex;flex-direction:column;gap:8px;"></div>
   </div>
 
   <!-- Bottom Exploded Assembly & 6-Step Layer Guide Bar -->

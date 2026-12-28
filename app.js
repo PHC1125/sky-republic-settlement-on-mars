@@ -378,11 +378,6 @@ const nebulaMat = new THREE.ShaderMaterial({
       col += vec3(0.035, 0.065, 0.145) * band * n1 * 1.15;
       col += vec3(0.085, 0.038, 0.115) * pow(n2, 2.2) * (0.45 + 0.85 * band);
       col += vec3(0.16, 0.055, 0.032) * smoothstep(0.42, 0.92, n1 * n2) * (0.35 + 0.75 * band);
-      if (uMode > 1.5) {
-        // Mars Orbit warm rusty horizon haze
-        float horizon = exp(-pow((d.y + 0.14) * 3.8, 2.0));
-        col += vec3(0.32, 0.11, 0.045) * horizon * (0.65 + 0.4 * n1);
-      }
       gl_FragColor = vec4(col, 1.0);
     }
   `,
@@ -525,53 +520,6 @@ const dustMat = new THREE.ShaderMaterial({
 });
 const starDust = new THREE.Points(dustGeo, dustMat);
 scene.add(starDust);
-
-// --- Environment 3: Martian Orbit Horizon Planet beneath the board ---
-const marsOrbitGroup = new THREE.Group();
-const marsUniforms = { uTime: { value: 0 } };
-const marsPlanetGeo = new THREE.SphereGeometry(5.8, 64, 48);
-const marsPlanetMat = new THREE.ShaderMaterial({
-  uniforms: marsUniforms,
-  vertexShader: `
-    varying vec3 vNormalW;
-    varying vec3 vPos;
-    varying vec3 vViewDir;
-    void main() {
-      vPos = position;
-      vec4 wp = modelMatrix * vec4(position, 1.0);
-      vNormalW = normalize(mat3(modelMatrix) * normal);
-      vViewDir = normalize(cameraPosition - wp.xyz);
-      gl_Position = projectionMatrix * viewMatrix * wp;
-    }
-  `,
-  fragmentShader: `
-    varying vec3 vNormalW;
-    varying vec3 vPos;
-    varying vec3 vViewDir;
-    uniform float uTime;
-    float h3(vec3 p) { p = fract(p * 0.3183 + 0.1); p *= 17.0; return fract(p.x*p.y*p.z*(p.x+p.y+p.z)); }
-    float n3(vec3 x) {
-      vec3 i = floor(x), f = fract(x); f = f*f*(3.0-2.0*f);
-      return mix(mix(mix(h3(i),h3(i+vec3(1,0,0)),f.x),mix(h3(i+vec3(0,1,0)),h3(i+vec3(1,1,0)),f.x),f.y),
-                 mix(mix(h3(i+vec3(0,0,1)),h3(i+vec3(1,0,1)),f.x),mix(h3(i+vec3(0,1,1)),h3(i+vec3(1,1,1)),f.x),f.y),f.z);
-    }
-    void main() {
-      vec3 p = normalize(vPos) * 5.0 + vec3(uTime * 0.012, 0.0, 0.0);
-      float f = n3(p)*0.55 + n3(p*2.3)*0.30 + n3(p*5.1)*0.15;
-      vec3 lightDir = normalize(vec3(-0.5, 0.75, 0.45));
-      float diff = max(dot(normalize(vNormalW), lightDir), 0.0);
-      vec3 base = mix(vec3(0.20, 0.06, 0.03), vec3(0.56, 0.20, 0.09), f);
-      float fresnel = pow(1.0 - max(dot(normalize(vNormalW), normalize(vViewDir)), 0.0), 3.4);
-      vec3 col = base * (0.10 + 0.90 * diff) + vec3(0.95, 0.42, 0.16) * fresnel * 0.95;
-      gl_FragColor = vec4(col, 1.0);
-    }
-  `,
-});
-const marsPlanetMesh = new THREE.Mesh(marsPlanetGeo, marsPlanetMat);
-marsPlanetMesh.position.set(0.25, -6.72, -2.25);
-marsOrbitGroup.add(marsPlanetMesh);
-marsOrbitGroup.visible = false;
-scene.add(marsOrbitGroup);
 
 // Lighting Rig
 const hemiLight = new THREE.HemisphereLight(0xdce8ff, 0x3b2c26, 0.90);
@@ -1081,7 +1029,6 @@ async function loadAllAssets() {
     if (!tryLoadFromURLHash()) {
       pushHistory();
     }
-    updateScoreboard();
     maybeShowOnboarding();
   } catch (err) {
     console.error(err);
@@ -1207,7 +1154,6 @@ function placeInfrastructure(tile, infraId, colorObj, rotY = 0, opts = {}) {
   }
   if (selectAfter) selectEntry(entry);
   updateCounts();
-  updateScoreboard();
   if (recordHistory) pushHistory();
   return entry;
 }
@@ -1225,7 +1171,6 @@ function removeEntry(entry, opts = {}) {
   if (selectedEntry === entry) selectEntry(null);
   if (!silent) playSFX('remove');
   updateCounts();
-  updateScoreboard();
   if (recordHistory) pushHistory();
 }
 
@@ -1265,7 +1210,6 @@ function recolorEntry(entry, colorObj, recordHistory = true) {
   });
   playSFX('click');
   selectEntry(entry);
-  updateScoreboard();
   if (recordHistory) pushHistory();
 }
 
@@ -1322,7 +1266,6 @@ function restoreState(st, silent = true) {
   }
   selectEntry(null);
   updateCounts();
-  updateScoreboard();
 }
 
 function pushHistory() {
@@ -1408,7 +1351,6 @@ function applyTilePermutation(perm, recordHistory = true) {
       mMesh.userData.expPart.targetBasePos.set(mTarget.x, mMesh.userData.expPart.basePos.y, mTarget.z);
     }
   }
-  updateScoreboard();
   if (recordHistory) pushHistory();
 }
 
@@ -1632,11 +1574,10 @@ function renderInfraPalette() {
 }
 
 // ============================================================
-// 8. PART INSPECTOR, ISOLATE PART (X-RAY), BOM & SCOREBOARD
+// 8. PART INSPECTOR, ISOLATE PART (X-RAY) & BOM
 // ============================================================
 const partCardEl = document.getElementById('part-card');
 const bomDrawerEl = document.getElementById('bom-drawer');
-const scoreDrawerEl = document.getElementById('score-drawer');
 let inspectedObj = null;
 let inspectBoxHelper = null;
 let isolatePartActive = false;
@@ -1646,10 +1587,6 @@ function closeAllRightDrawers(except = null) {
   if (except !== bomDrawerEl) {
     bomDrawerEl.classList.remove('visible');
     document.getElementById('btn-bom').classList.remove('active');
-  }
-  if (except !== scoreDrawerEl) {
-    scoreDrawerEl.classList.remove('visible');
-    document.getElementById('btn-score').classList.remove('active');
   }
 }
 
@@ -1816,67 +1753,6 @@ function renderBOMList() {
       });
       host.appendChild(row);
     }
-  }
-}
-
-// Render Live Settlement Summary Scoreboard
-function updateScoreboard() {
-  const host = document.getElementById('score-content');
-  const entries = getAllPlacedEntries();
-  if (entries.length === 0) {
-    host.innerHTML = `<div class="score-empty">No pieces placed yet.<br/>Drag infrastructures or Astronauts onto the board—or load a Scenario Preset—to track player settlements and resource production.</div>`;
-    return;
-  }
-  const byColor = new Map();
-  for (const e of entries) {
-    let rec = byColor.get(e.colorObj.id);
-    if (!rec) {
-      rec = {
-        color: e.colorObj,
-        total: 0,
-        counts: { miswe_rover: 0, power_tower: 0, mars_excavator: 0, biodome: 0, astronaut: 0 },
-        yields: { Power: 0, Bio: 0, Water: 0, Ore: 0 },
-        countedHexes: new Set(),
-      };
-      byColor.set(e.colorObj.id, rec);
-    }
-    rec.total++;
-    rec.counts[e.infraId] = (rec.counts[e.infraId] || 0) + 1;
-    // Count each hex's resource output once per player color (or per structure/astronaut)
-    if (!rec.countedHexes.has(e.tile.key)) {
-      rec.countedHexes.add(e.tile.key);
-      rec.yields[e.tile.type] = (rec.yields[e.tile.type] || 0) + e.tile.num;
-    }
-  }
-
-  const sorted = Array.from(byColor.values()).sort((a, b) => b.total - a.total);
-  host.innerHTML = '';
-  for (const r of sorted) {
-    const card = document.createElement('div');
-    card.className = 'score-player';
-    const chips = [];
-    if (r.counts.astronaut)      chips.push(`👩‍🚀 ${r.counts.astronaut} Astro`);
-    if (r.counts.miswe_rover)    chips.push(`🚙 ${r.counts.miswe_rover} Rover`);
-    if (r.counts.power_tower)    chips.push(`⚡ ${r.counts.power_tower} Tower`);
-    if (r.counts.mars_excavator) chips.push(`⛏️ ${r.counts.mars_excavator} Excav`);
-    if (r.counts.biodome)        chips.push(`🛸 ${r.counts.biodome} Dome`);
-    card.innerHTML = `
-      <div class="score-player-head">
-        <div class="score-player-name">
-          <span class="swatch-dot" style="background:${r.color.hex};width:14px;height:14px;"></span>
-          <span>${r.color.name}</span>
-        </div>
-        <span class="score-total-badge">${r.total} unit${r.total > 1 ? 's' : ''}</span>
-      </div>
-      <div class="score-chips">${chips.map(c => `<span class="score-chip">${c}</span>`).join('')}</div>
-      <div class="score-yields">
-        <div class="yield-pill" style="color:#fde178;">⚡ ${r.yields.Power}</div>
-        <div class="yield-pill" style="color:#8ad69b;">🌿 ${r.yields.Bio}</div>
-        <div class="yield-pill" style="color:#89c4f4;">💧 ${r.yields.Water}</div>
-        <div class="yield-pill" style="color:#f29d6b;">🪨 ${r.yields.Ore}</div>
-      </div>
-    `;
-    host.appendChild(card);
   }
 }
 
@@ -2106,22 +1982,13 @@ function setEnvironmentPreset(env) {
     nebulaUniforms.uMode.value = 0.0;
     starField.visible = true;
     starDust.visible = true;
-    marsOrbitGroup.visible = false;
     setFloorVisible(false);
     applyLightingRig();
   } else if (env === 'studio') {
     nebulaUniforms.uMode.value = 1.0;
     starField.visible = false;
     starDust.visible = false;
-    marsOrbitGroup.visible = false;
     setFloorVisible(true);
-    applyLightingRig();
-  } else if (env === 'mars') {
-    nebulaUniforms.uMode.value = 2.0;
-    starField.visible = true;
-    starDust.visible = true;
-    marsOrbitGroup.visible = true;
-    setFloorVisible(false);
     applyLightingRig();
   }
   playSFX('click');
@@ -2144,14 +2011,6 @@ function applyLightingRig() {
     keyLight.intensity = 1.65;
     fillLight.color.set(0xdbe8ff);
     fillLight.intensity = 0.80;
-  } else if (currentEnv === 'mars') {
-    hemiLight.color.set(0xffd7ba);
-    hemiLight.groundColor.set(0x5e2514);
-    hemiLight.intensity = 0.96;
-    keyLight.color.set(0xffe9cf);
-    keyLight.intensity = 1.90;
-    fillLight.color.set(0xff8a57);
-    fillLight.intensity = 0.82;
   } else {
     hemiLight.color.set(0xdce8ff);
     hemiLight.groundColor.set(0x3b2c26);
@@ -2223,16 +2082,16 @@ function captureSnapshot(transparent = false) {
   let dataURL;
   if (transparent) {
     const prevNeb = nebulaSky.visible, prevStar = starField.visible, prevDust = starDust.visible;
-    const prevMars = marsOrbitGroup.visible, prevFloor = floorMeshRef ? floorMeshRef.visible : false;
+    const prevFloor = floorMeshRef ? floorMeshRef.visible : false;
     const prevBg = scene.background;
-    nebulaSky.visible = false; starField.visible = false; starDust.visible = false; marsOrbitGroup.visible = false;
+    nebulaSky.visible = false; starField.visible = false; starDust.visible = false;
     if (floorMeshRef) floorMeshRef.visible = false;
     scene.background = null;
     renderer.setClearColor(0x000000, 0);
     renderer.clear();
     renderer.render(scene, camera);
     dataURL = renderer.domElement.toDataURL('image/png');
-    nebulaSky.visible = prevNeb; starField.visible = prevStar; starDust.visible = prevDust; marsOrbitGroup.visible = prevMars;
+    nebulaSky.visible = prevNeb; starField.visible = prevStar; starDust.visible = prevDust;
     if (floorMeshRef) floorMeshRef.visible = prevFloor;
     scene.background = prevBg;
     renderer.setClearColor(0x04060d, 1);
@@ -2424,19 +2283,6 @@ document.getElementById('bom-close').addEventListener('click', () => {
   document.getElementById('btn-bom').classList.remove('active');
 });
 
-document.getElementById('btn-score').addEventListener('click', () => {
-  const open = !scoreDrawerEl.classList.contains('visible');
-  closeAllRightDrawers(open ? scoreDrawerEl : null);
-  updateScoreboard();
-  scoreDrawerEl.classList.toggle('visible', open);
-  document.getElementById('btn-score').classList.toggle('active', open);
-  playSFX('click');
-});
-document.getElementById('score-close').addEventListener('click', () => {
-  scoreDrawerEl.classList.remove('visible');
-  document.getElementById('btn-score').classList.remove('active');
-});
-
 document.getElementById('btn-present').addEventListener('click', () => setPresentationMode(!presentMode));
 document.getElementById('btn-exit-present').addEventListener('click', () => setPresentationMode(false));
 
@@ -2625,7 +2471,6 @@ function animate() {
   starUniforms.uTime.value = elapsed;
   nebulaUniforms.uTime.value = elapsed;
   dustUniforms.uTime.value = elapsed;
-  marsUniforms.uTime.value = elapsed;
   starField.rotation.y = elapsed * 0.008;
   starDust.rotation.y = -elapsed * 0.025;
 
