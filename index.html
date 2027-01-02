@@ -132,6 +132,13 @@
             <div class="menu-divider"></div>
 
             <div style="display:flex;flex-direction:column;gap:5px;">
+              <div class="menu-toggle-row on" id="tog-perimeter">
+                <span class="left">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="14" rx="2"/><path d="M3 18h18M7 21h10"/></svg>
+                  Perimeter Wall (M)
+                </span>
+                <span class="toggle-pill"></span>
+              </div>
               <div class="menu-toggle-row" id="tog-flat">
                 <span class="left">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/></svg>
@@ -272,6 +279,15 @@
         <button class="btn solid" id="btn-reset-board" disabled title="Restore original canonical board layout">Reset Map</button>
       </div>
 
+      <div class="sec-title" style="margin:2px 0 0;">
+        <span>Magnetic Perimeter (75×75mm)</span>
+        <span id="wall-count" style="color:#89c4f4;">30 / 30</span>
+      </div>
+      <div class="btn-row">
+        <button class="btn solid" id="btn-wall-all" title="Snap all 30 clear 75×75 mm magnetic tiles onto the perimeter brackets">Snap All 30</button>
+        <button class="btn solid" id="btn-wall-none" title="Detach all 30 magnetic tiles to view brackets & iron plates">Detach All</button>
+      </div>
+
       <div class="tip">
         <b>Tip:</b> Drop an <b>Astronaut</b> onto an occupied hex to stand beside the structure. Press <b>?</b> for all shortcuts.
       </div>
@@ -328,9 +344,9 @@
       <button class="close-x" id="bom-close">&times;</button>
     </div>
     <div class="bom-summary-strip">
-      <div class="bom-stat"><strong>17</strong><span>3MF / STL Files</span></div>
-      <div class="bom-stat"><strong>67</strong><span>Board Parts</span></div>
-      <div class="bom-stat"><strong>920 mm</strong><span>Board Span</span></div>
+      <div class="bom-stat"><strong>19</strong><span>3MF / STL Files</span></div>
+      <div class="bom-stat"><strong>127</strong><span>Total Parts</span></div>
+      <div class="bom-stat"><strong>965 mm</strong><span>With Wall</span></div>
     </div>
     <div id="bom-list" style="display:flex;flex-direction:column;gap:5px;"></div>
   </div>
@@ -393,6 +409,7 @@
         <div class="kbd-item"><span>Auto Pan Cinematic Tour</span><kbd>Space</kbd></div>
         <div class="kbd-item"><span>Exploded Assembly View</span><kbd>E</kbd></div>
         <div class="kbd-item"><span>Toggle Flat Colors</span><kbd>F</kbd></div>
+        <div class="kbd-item"><span>Toggle Perimeter Wall</span><kbd>M</kbd></div>
         <div class="kbd-item"><span>Presentation Mode</span><kbd>P</kbd></div>
         <div class="kbd-item"><span>Rotate Selected Piece 60°</span><kbd>R</kbd></div>
         <div class="kbd-item"><span>Remove Selected Piece</span><kbd>Del</kbd></div>

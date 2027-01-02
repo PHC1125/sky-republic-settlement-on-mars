@@ -95,10 +95,12 @@ const TERRAIN_BY_KEY = new Map(TERRAIN_TILES.map(t => [t.key, t]));
 
 const BOM_GROUPS = [
   {
-    group: '01_Board_Frames (19 Pieces)',
+    group: '01_Board_Frames & Perimeter (49 Pieces)',
     items: [
-      { name: 'Standard Hex Frame',       qty: '13×', dims: '212.5 × 184.0 × 20.1 mm', swatch: '#4B4F56', match: n => n.startsWith('Exp_Frame_') && !CORNER_KEYS.has(n.replace('Exp_Frame_', '').replace('_', ',')) },
-      { name: 'Corner Hex Frame (Leg)',   qty: '6×',  dims: '212.5 × 184.0 × 20.1 mm', swatch: '#4B4F56', match: n => n.startsWith('Exp_Frame_') && CORNER_KEYS.has(n.replace('Exp_Frame_', '').replace('_', ',')) },
+      { name: 'Standard Hex Frame',         qty: '13×', dims: '212.5 × 184.0 × 20.1 mm', swatch: '#4B4F56', match: n => n.startsWith('Exp_Frame_') && !CORNER_KEYS.has(n.replace('Exp_Frame_', '').replace('_', ',')) },
+      { name: 'Corner Hex Frame (Leg)',     qty: '6×',  dims: '212.5 × 184.0 × 20.1 mm', swatch: '#4B4F56', match: n => n.startsWith('Exp_Frame_') && CORNER_KEYS.has(n.replace('Exp_Frame_', '').replace('_', ',')) },
+      { name: 'Perimeter Bracket (Std)',    qty: '24×', dims: '75.0 × 43.0 × 23.0 mm',   swatch: 'linear-gradient(135deg,#4B4F56 50%,#1d7a9e 50%)', match: n => n.startsWith('Exp_PerimBracket_Std_') },
+      { name: 'Perimeter Bracket (Corner)', qty: '6×',  dims: '75.0 × 43.0 × 23.0 mm',   swatch: 'linear-gradient(135deg,#4B4F56 50%,#1d7a9e 50%)', match: n => n.startsWith('Exp_PerimBracket_Corner_') },
     ],
   },
   {
@@ -138,10 +140,11 @@ const BOM_GROUPS = [
     ],
   },
   {
-    group: 'Bought Hardware (12 Pieces)',
+    group: 'Bought Hardware & Magnetic Wall (42+)',
     items: [
-      { name: 'Corner Support Legs',      qty: '6×',  dims: 'Ø28.0 × 85.0 mm',        swatch: '#1A1C20', match: n => n.startsWith('Exp_Leg_') },
-      { name: 'M10 Mounting Bolts',       qty: '6×',  dims: 'M10 (pan head & washer)', swatch: '#D8DCE2', match: n => n.startsWith('Exp_Bolt_') },
+      { name: 'Corner Support Legs',        qty: '6×',  dims: 'Ø28.0 × 85.0 mm',        swatch: '#1A1C20', match: n => n.startsWith('Exp_Leg_') },
+      { name: 'M10 Mounting Bolts',         qty: '6×',  dims: 'M10 (pan head & washer)', swatch: '#D8DCE2', match: n => n.startsWith('Exp_Bolt_') },
+      { name: 'Magnetic Wall Tiles (Clear)',qty: '30×', dims: '75.0 × 75.0 × 6.5 mm',   swatch: 'linear-gradient(135deg,#d8ecff 65%,#2a2e38 65%)', match: n => n.startsWith('Exp_MagTile_') },
     ],
   },
 ];
@@ -654,6 +657,316 @@ scene.add(rulerGroup);
 let rulerEnabled = false;
 
 // ============================================================
+// 4B. 30-EDGE PERIMETER MAGNETIC BRACKETS, IRON PLATES & 75x75mm TILES
+// ============================================================
+let perimeterVisible = true;
+const perimeterRoot = new THREE.Group();
+scene.add(perimeterRoot);
+const perimeterSlots = []; // { idx, q, r, dq, dr, isCornerNotch, nx, nz, rotY, basePos, bracketGroup, tileGroup, hitBracket, hitTile, attached, snapT }
+const perimeterHitTargets = [];
+
+// Shared PBR & Flat Materials for Perimeter Brackets, Blue Iron Plates & Clear Magnetic Tiles
+const perimMats = {
+  bracketPBR:  new THREE.MeshStandardMaterial({ color: 0x3f434a, roughness: 0.62, metalness: 0.05 }),
+  bracketFlat: new THREE.MeshLambertMaterial({ color: 0x565c68 }),
+  ironPBR:     new THREE.MeshPhysicalMaterial({ color: 0x16789c, roughness: 0.22, metalness: 0.78, clearcoat: 0.45, envMapIntensity: 1.3 }),
+  ironFlat:    new THREE.MeshLambertMaterial({ color: 0x2489b0 }),
+  spacerPBR:   new THREE.MeshStandardMaterial({ color: 0xe6e9ef, roughness: 0.45, metalness: 0.0 }),
+  spacerFlat:  new THREE.MeshLambertMaterial({ color: 0xeef2f7 }),
+  tileFramePBR: new THREE.MeshPhysicalMaterial({
+    color: 0xeef6ff, roughness: 0.09, metalness: 0.04,
+    transparent: true, opacity: 0.36, clearcoat: 1.0, clearcoatRoughness: 0.08,
+    envMapIntensity: 1.45, depthWrite: false,
+  }),
+  tileFrameFlat: new THREE.MeshLambertMaterial({ color: 0xd6eaff, transparent: true, opacity: 0.55, depthWrite: false }),
+  tilePanePBR: new THREE.MeshPhysicalMaterial({
+    color: 0xf4f9ff, roughness: 0.06, metalness: 0.02,
+    transparent: true, opacity: 0.14, clearcoat: 0.9, envMapIntensity: 1.2, depthWrite: false, side: THREE.DoubleSide,
+  }),
+  tilePaneFlat: new THREE.MeshLambertMaterial({ color: 0xe8f4ff, transparent: true, opacity: 0.24, depthWrite: false, side: THREE.DoubleSide }),
+  magnetPBR:   new THREE.MeshStandardMaterial({ color: 0x232730, roughness: 0.32, metalness: 0.75 }),
+  magnetFlat:  new THREE.MeshLambertMaterial({ color: 0x2b303a }),
+  tileEdgeLine: new THREE.LineBasicMaterial({ color: 0xdcecff, transparent: true, opacity: 0.48 }),
+  hoverHighlight: new THREE.MeshBasicMaterial({ color: 0x6ce5ff, transparent: true, opacity: 0.32, depthWrite: false, side: THREE.DoubleSide }),
+};
+
+const perimHoverMesh = new THREE.Mesh(new THREE.BoxGeometry(0.077, 0.077, 0.010), perimHoverMeshMat());
+function perimHoverMeshMat() { return perimMats.hoverHighlight; }
+perimHoverMesh.visible = false;
+scene.add(perimHoverMesh);
+
+function buildPerimeterSystem() {
+  // Enumerate all 19 board hexes & find every exposed outer flat edge (30 total: 24 std + 6 corner-notched)
+  const all19 = [{ q: 0, r: 0 }, ...CANONICAL_TILES.map(t => ({ q: t.q, r: t.r }))];
+  const hexSet = new Set(all19.map(h => `${h.q},${h.r}`));
+  const dirs = [[0, 1], [1, 0], [1, -1], [0, -1], [-1, 0], [-1, 1]];
+
+  // Shared geometries (meters, exact mm from mars perimeter.3mf!)
+  const gFlangeStd   = new THREE.BoxGeometry(0.075, 0.003, 0.043);
+  const gFinStd      = new THREE.BoxGeometry(0.075, 0.023, 0.003);
+  const gIronVertStd = new THREE.BoxGeometry(0.070, 0.018, 0.0008);
+  const gIronHorzStd = new THREE.BoxGeometry(0.070, 0.0008, 0.017);
+
+  // Corner-notched bracket (15mm center cutout clearing corner M10 leg bolt)
+  const gShelfOut    = new THREE.BoxGeometry(0.075, 0.003, 0.0215);
+  const gFlangeWing  = new THREE.BoxGeometry(0.030, 0.003, 0.0215);
+  const gFinWing     = new THREE.BoxGeometry(0.030, 0.023, 0.003);
+  const gIronVertW   = new THREE.BoxGeometry(0.0275, 0.018, 0.0008);
+  const gIronHorzW   = new THREE.BoxGeometry(0.0275, 0.0008, 0.017);
+  const gSpacer      = new THREE.CylinderGeometry(0.0062, 0.0062, 0.016, 18);
+
+  // Crystal-clear 75 x 75 x 6.5 mm Magnetic Wall Tile geometries
+  const gRailH   = new THREE.BoxGeometry(0.075, 0.0085, 0.0065);
+  const gRailV   = new THREE.BoxGeometry(0.0085, 0.058, 0.0065);
+  const gPane    = new THREE.BoxGeometry(0.058, 0.058, 0.0016);
+  const gMagH    = new THREE.BoxGeometry(0.0175, 0.0034, 0.0038);
+  const gMagV    = new THREE.BoxGeometry(0.0034, 0.0175, 0.0038);
+  const gRivet   = new THREE.CylinderGeometry(0.0014, 0.0014, 0.0052, 10);
+  gRivet.rotateX(Math.PI / 2);
+  const gTileOutline = new THREE.EdgesGeometry(new THREE.BoxGeometry(0.075, 0.075, 0.0065));
+  const gHitBrk  = new THREE.BoxGeometry(0.076, 0.026, 0.044);
+  const gHitTile = new THREE.BoxGeometry(0.076, 0.076, 0.010);
+
+  let idx = 0;
+  for (const h of all19) {
+    const hx = HEX_D * (Math.sqrt(3) / 2) * h.q;
+    const hz = -HEX_D * (h.r + h.q / 2);
+    for (const [dq, dr] of dirs) {
+      if (hexSet.has(`${h.q + dq},${h.r + dr}`)) continue;
+
+      const nx = (Math.sqrt(3) / 2) * dq;
+      const nz = -(dr + dq / 2);
+      const rotY = Math.atan2(nx, nz);
+      const isCornerNotch = CORNER_KEYS.has(`${h.q},${h.r}`) && (dq * 2 === h.q) && (dr * 2 === h.r);
+
+      const bx = hx + nx * 0.0936;
+      const by = 0.0820;
+      const bz = hz + nz * 0.0936;
+      const basePos = new THREE.Vector3(bx, by, bz);
+
+      // --- 1. Perimeter Bracket + Blue Adhesive Iron Plates ---
+      const bGroup = new THREE.Group();
+      bGroup.name = isCornerNotch ? `Exp_PerimBracket_Corner_${idx}` : `Exp_PerimBracket_Std_${idx}`;
+      bGroup.position.copy(basePos);
+      bGroup.rotation.y = rotY;
+
+      const tagMat = (mesh, pbr, flat) => {
+        mesh.material = flatColorMode ? flat : pbr;
+        mesh.userData.bakedMat = pbr;
+        mesh.userData.flatMat = flat;
+        mesh.castShadow = !flatColorMode;
+        mesh.receiveShadow = true;
+        return mesh;
+      };
+
+      if (!isCornerNotch) {
+        const fl = tagMat(new THREE.Mesh(gFlangeStd), perimMats.bracketPBR, perimMats.bracketFlat);
+        fl.position.set(0, 0.0015, 0);
+        const fn = tagMat(new THREE.Mesh(gFinStd), perimMats.bracketPBR, perimMats.bracketFlat);
+        fn.position.set(0, 0.0115, 0);
+        const iv = tagMat(new THREE.Mesh(gIronVertStd), perimMats.ironPBR, perimMats.ironFlat);
+        iv.position.set(0, 0.0125, 0.0019);
+        const ih = tagMat(new THREE.Mesh(gIronHorzStd), perimMats.ironPBR, perimMats.ironFlat);
+        ih.position.set(0, 0.0034, 0.0108);
+        bGroup.add(fl, fn, iv, ih);
+      } else {
+        const so = tagMat(new THREE.Mesh(gShelfOut), perimMats.bracketPBR, perimMats.bracketFlat);
+        so.position.set(0, 0.0015, 0.01075);
+        bGroup.add(so);
+        for (const sx of [-0.0225, 0.0225]) {
+          const fw = tagMat(new THREE.Mesh(gFlangeWing), perimMats.bracketPBR, perimMats.bracketFlat);
+          fw.position.set(sx, 0.0015, -0.01075);
+          const vw = tagMat(new THREE.Mesh(gFinWing), perimMats.bracketPBR, perimMats.bracketFlat);
+          vw.position.set(sx, 0.0115, 0);
+          const iv = tagMat(new THREE.Mesh(gIronVertW), perimMats.ironPBR, perimMats.ironFlat);
+          iv.position.set(sx, 0.0125, 0.0019);
+          const ih = tagMat(new THREE.Mesh(gIronHorzW), perimMats.ironPBR, perimMats.ironFlat);
+          ih.position.set(sx, 0.0034, 0.0108);
+          bGroup.add(fw, vw, iv, ih);
+        }
+        const sp = tagMat(new THREE.Mesh(gSpacer), perimMats.spacerPBR, perimMats.spacerFlat);
+        sp.position.set(0, 0.016, -0.0035);
+        bGroup.add(sp);
+      }
+
+      const bMeta = isCornerNotch ? {
+        badge: '3D Printed Part', badgeClass: '',
+        title: 'Perimeter Magnetic Bracket (Corner Notch)',
+        file: '01_Board_Frames/Perimeter_Magnetic_Bracket_Corner_x6.3mf (.stl)',
+        dims: '75.0 × 43.0 × 23.0 mm',
+        color: 'Dark Slate Gray PLA + Blue Adhesive Iron Plates',
+        swatch: 'linear-gradient(135deg, #4B4F56 50%, #1d7a9e 50%)',
+        note: `Corner edge on Hex (${h.q},${h.r}) • 6× needed. Features a 15 mm center notch clearing the corner M10 leg bolt with twin adhesive steel plates for 75×75 mm magnetic tiles.`,
+      } : {
+        badge: '3D Printed Part', badgeClass: '',
+        title: 'Perimeter Magnetic Bracket (Standard)',
+        file: '01_Board_Frames/Perimeter_Magnetic_Bracket_Standard_x24.3mf (.stl)',
+        dims: '75.0 × 43.0 × 23.0 mm',
+        color: 'Dark Slate Gray PLA + Blue Adhesive Iron Plates',
+        swatch: 'linear-gradient(135deg, #4B4F56 50%, #1d7a9e 50%)',
+        note: `Outer edge on Hex (${h.q},${h.r}) • 24× needed. Inverted T-bracket slots flush under the hex frame with blue adhesive iron plates holding a 75×75 mm magnetic tile.`,
+      };
+      bGroup.userData.partMeta = bMeta;
+      bGroup.traverse(c => { if (c.isMesh) c.userData.partMeta = bMeta; });
+
+      // Invisible raycast box for effortless bracket clicking
+      const hitBracket = new THREE.Mesh(gHitBrk, new THREE.MeshBasicMaterial({ visible: false }));
+      hitBracket.position.set(0, 0.0115, 0.005);
+      bGroup.add(hitBracket);
+
+      // --- 2. Crystal-Clear 75 x 75 x 6.5 mm Magnetic Wall Tile ---
+      const tGroup = new THREE.Group();
+      tGroup.name = `Exp_MagTile_${idx}`;
+      tGroup.position.copy(basePos);
+      tGroup.rotation.y = rotY;
+
+      const tileInner = new THREE.Group();
+      tileInner.position.set(0, 0.0414, 0.0057); // Sits flush on iron shelf & against vertical iron plate!
+
+      const rTop = tagMat(new THREE.Mesh(gRailH), perimMats.tileFramePBR, perimMats.tileFrameFlat);
+      rTop.position.set(0, 0.03325, 0);
+      const rBot = tagMat(new THREE.Mesh(gRailH), perimMats.tileFramePBR, perimMats.tileFrameFlat);
+      rBot.position.set(0, -0.03325, 0);
+      const rLeft = tagMat(new THREE.Mesh(gRailV), perimMats.tileFramePBR, perimMats.tileFrameFlat);
+      rLeft.position.set(-0.03325, 0, 0);
+      const rRight = tagMat(new THREE.Mesh(gRailV), perimMats.tileFramePBR, perimMats.tileFrameFlat);
+      rRight.position.set(0.03325, 0, 0);
+      const pane = tagMat(new THREE.Mesh(gPane), perimMats.tilePanePBR, perimMats.tilePaneFlat);
+      const outline = new THREE.LineSegments(gTileOutline, perimMats.tileEdgeLine);
+      tileInner.add(rTop, rBot, rLeft, rRight, pane, outline);
+
+      // 8 Dark Internal Neodymium Bar Magnets (2 per edge, visibly encased inside clear rails!)
+      for (const sx of [-0.0155, 0.0155]) {
+        const mt = tagMat(new THREE.Mesh(gMagH), perimMats.magnetPBR, perimMats.magnetFlat);
+        mt.position.set(sx, 0.03325, 0);
+        const mb = tagMat(new THREE.Mesh(gMagH), perimMats.magnetPBR, perimMats.magnetFlat);
+        mb.position.set(sx, -0.03325, 0);
+        tileInner.add(mt, mb);
+      }
+      for (const sy of [-0.0155, 0.0155]) {
+        const ml = tagMat(new THREE.Mesh(gMagV), perimMats.magnetPBR, perimMats.magnetFlat);
+        ml.position.set(-0.03325, sy, 0);
+        const mr = tagMat(new THREE.Mesh(gMagV), perimMats.magnetPBR, perimMats.magnetFlat);
+        mr.position.set(0.03325, sy, 0);
+        tileInner.add(ml, mr);
+      }
+      // 4 Corner Rivets
+      for (const rx of [-0.0335, 0.0335]) {
+        for (const ry of [-0.0335, 0.0335]) {
+          const rv = tagMat(new THREE.Mesh(gRivet), perimMats.spacerPBR, perimMats.spacerFlat);
+          rv.position.set(rx, ry, 0);
+          tileInner.add(rv);
+        }
+      }
+      tGroup.add(tileInner);
+
+      const tMeta = {
+        badge: 'Magnetic Wall Tile', badgeClass: 'hw',
+        title: 'Magnetic Wall Tile (75 × 75 mm)',
+        file: 'Off-the-shelf Clear Magnetic Tile (Not 3D Printed)',
+        dims: '75.0 × 75.0 × 6.5 mm',
+        color: 'Crystal-Clear Polycarbonate + 8× Neodymium Bar Magnets',
+        swatch: 'linear-gradient(135deg, #d8ecff 60%, #232730 60%)',
+        note: `Edge #${idx + 1} on Hex (${h.q},${h.r}) • Snaps vertically onto the perimeter bracket's blue adhesive iron plates. Click any perimeter slot in normal mode to snap or detach!`,
+      };
+      tGroup.userData.partMeta = tMeta;
+      tGroup.traverse(c => { if (c.isMesh) c.userData.partMeta = tMeta; });
+
+      const hitTile = new THREE.Mesh(gHitTile, new THREE.MeshBasicMaterial({ visible: false }));
+      hitTile.position.set(0, 0.0414, 0.0057);
+      tGroup.add(hitTile);
+
+      perimeterRoot.add(bGroup);
+      perimeterRoot.add(tGroup);
+
+      // Register both bracket & magnetic tile for Exploded View + BOM inspection!
+      explodableParts.push({ obj: bGroup, basePos: basePos.clone(), targetBasePos: basePos.clone(), radial: 0.28, dy: -0.015, t0: 0.14, t1: 0.54 });
+      explodableParts.push({ obj: tGroup, basePos: basePos.clone(), targetBasePos: basePos.clone(), radial: 0.44, dy: 0.068, t0: 0.42, t1: 0.88 });
+
+      const slot = {
+        idx, q: h.q, r: h.r, dq, dr, isCornerNotch, nx, nz, rotY, basePos,
+        bracketGroup: bGroup, tileGroup: tGroup, tileInner, hitBracket, hitTile,
+        attached: true, snapT: 1.0,
+      };
+      hitBracket.userData.perimSlot = slot;
+      hitTile.userData.perimSlot = slot;
+      perimeterHitTargets.push(hitBracket, hitTile);
+      perimeterSlots.push(slot);
+      idx++;
+    }
+  }
+  updateWallCount();
+}
+
+function updateWallCount() {
+  const attached = perimeterSlots.filter(s => s.attached).length;
+  const el = document.getElementById('wall-count');
+  if (el) el.textContent = `${attached} / ${perimeterSlots.length}`;
+}
+
+function setPerimeterVisible(vis, recordHistory = false) {
+  perimeterVisible = vis;
+  perimeterRoot.visible = vis;
+  if (!vis) perimHoverMesh.visible = false;
+  const tog = document.getElementById('tog-perimeter');
+  if (tog) tog.classList.toggle('on', vis);
+  playSFX('click');
+  if (recordHistory) pushHistory();
+}
+
+function togglePerimeterTile(slot, forceState = null, opts = {}) {
+  const { recordHistory = true, silent = false } = opts;
+  const next = forceState !== null ? forceState : !slot.attached;
+  if (slot.attached === next) return;
+  slot.attached = next;
+  if (next) {
+    slot.tileGroup.visible = true;
+    slot.snapT = silent ? 1.0 : 0.0;
+    if (!silent) playSFX('place');
+  } else {
+    slot.snapT = silent ? 0.0 : 1.0;
+    if (silent) slot.tileGroup.visible = false;
+    if (!silent) playSFX('remove');
+  }
+  updateWallCount();
+  if (recordHistory) pushHistory();
+}
+
+function setAllPerimeterTiles(attachAll) {
+  if (!perimeterVisible && attachAll) setPerimeterVisible(true, false);
+  for (let i = 0; i < perimeterSlots.length; i++) {
+    const s = perimeterSlots[i];
+    if (s.attached !== attachAll) {
+      s.attached = attachAll;
+      if (attachAll) {
+        s.tileGroup.visible = true;
+        // Staggered wave snap!
+        s.snapT = -i * 0.025;
+      } else {
+        s.snapT = 1.0;
+      }
+    }
+  }
+  updateWallCount();
+  playSFX(attachAll ? 'chime' : 'remove');
+  pushHistory();
+  showToast(attachAll ? 'Snapped all 30 magnetic wall tiles!' : 'Detached all 30 magnetic wall tiles');
+}
+
+function pickPerimeterSlot(ev) {
+  if (!perimeterVisible) return null;
+  updatePointerNDC(ev);
+  raycaster.setFromCamera(pointerNDC, camera);
+  const activeTargets = [];
+  for (const s of perimeterSlots) {
+    activeTargets.push(s.hitBracket);
+    if (s.attached) activeTargets.push(s.hitTile);
+  }
+  const hits = raycaster.intersectObjects(activeTargets, false);
+  return hits.length > 0 ? hits[0].object.userData.perimSlot : null;
+}
+
+// ============================================================
 // 5. LOAD ASSETS WITH REAL PROGRESS BAR, EXPLODABLE PARTS & FLAT MODE
 // ============================================================
 const gltfLoader = new GLTFLoader();
@@ -1005,6 +1318,7 @@ async function loadAllAssets() {
       }
     });
     scene.add(boardRoot);
+    buildPerimeterSystem();
     buildAssemblyGuideLines();
 
     const perModelWeight = 0.38 / INFRA_DEFS.length;
@@ -1251,12 +1565,29 @@ function serializeState() {
     PASTEL_COLORS.findIndex(c => c.id === e.colorObj.id),
     Math.round(e.rotY * 100) / 100,
   ]);
-  return { p: pieces, s: currentTilePerm ? [...currentTilePerm] : null };
+  // Compact 30-char bitmask for attached perimeter magnetic tiles (omit when all 30 attached & visible)
+  const wallMask = perimeterSlots.map(s => (s.attached ? '1' : '0')).join('');
+  const st = { p: pieces, s: currentTilePerm ? [...currentTilePerm] : null };
+  if (!perimeterVisible) st.pv = 0;
+  if (wallMask.includes('0')) st.w = wallMask;
+  return st;
 }
 
 function restoreState(st, silent = true) {
   for (const e of getAllPlacedEntries()) removeEntry(e, { recordHistory: false, silent: true });
   applyTilePermutation(st.s || null, false);
+  if (perimeterSlots.length > 0) {
+    setPerimeterVisible(st.pv !== 0, false);
+    const mask = typeof st.w === 'string' && st.w.length === perimeterSlots.length ? st.w : null;
+    for (let i = 0; i < perimeterSlots.length; i++) {
+      const want = mask ? mask[i] === '1' : true;
+      perimeterSlots[i].attached = want;
+      perimeterSlots[i].snapT = want ? 1.0 : 0.0;
+      perimeterSlots[i].tileGroup.visible = want;
+      perimeterSlots[i].tileInner.position.set(0, 0.0414, 0.0057);
+    }
+    updateWallCount();
+  }
   for (const [key, infraId, cIdx, rot] of (st.p || [])) {
     const tile = TERRAIN_BY_KEY.get(key);
     const col = PASTEL_COLORS[cIdx] || PASTEL_COLORS[5];
@@ -1616,6 +1947,13 @@ function setIsolatePart(enabled) {
       if (c.isMesh) c.material = mat;
     });
   }
+  perimeterRoot.traverse((c) => {
+    if (!c.isMesh || !c.userData.bakedMat) return;
+    let isSel = false;
+    let p = c;
+    while (p) { if (p === inspectedObj) { isSel = true; break; } p = p.parent; }
+    c.material = (isolatePartActive && !isSel) ? ghostXrayMat : (flatColorMode ? c.userData.flatMat : c.userData.bakedMat);
+  });
 }
 
 function clearPartInspection() {
@@ -1676,14 +2014,27 @@ function focusCameraOnObject(obj) {
 function pickExplodedPart(ev) {
   updatePointerNDC(ev);
   raycaster.setFromCamera(pointerNDC, camera);
-  const candidates = explodableParts.map(p => p.obj);
+  const candidates = [];
+  for (const p of explodableParts) {
+    if (!p.obj.visible) continue;
+    if (p.obj.isMesh) candidates.push(p.obj);
+    else p.obj.traverse(c => { if (c.isMesh && c.material && c.material.visible !== false) candidates.push(c); });
+  }
   for (const entry of getAllPlacedEntries()) {
     entry.group.traverse((c) => { if (c.isMesh) candidates.push(c); });
   }
   const hits = raycaster.intersectObjects(candidates, false);
   if (hits.length === 0) return null;
   const hitMesh = hits[0].object;
-  if (hitMesh.userData.partMeta) return { obj: hitMesh, meta: hitMesh.userData.partMeta };
+  if (hitMesh.userData.partMeta) {
+    // If part belongs to a perimeter group (bracket or magnetic tile), highlight the whole group!
+    let rootObj = hitMesh;
+    if (hitMesh.parent && hitMesh.parent.userData.partMeta === hitMesh.userData.partMeta) {
+      rootObj = hitMesh.parent;
+      if (rootObj.parent && rootObj.parent.userData.partMeta === hitMesh.userData.partMeta) rootObj = rootObj.parent;
+    }
+    return { obj: rootObj, meta: hitMesh.userData.partMeta };
+  }
   let o = hitMesh;
   while (o && !o.userData.entry) o = o.parent;
   if (o && o.userData.entry) {
@@ -1801,6 +2152,7 @@ window.addEventListener('pointermove', (ev) => {
     renderer.domElement.style.cursor = '';
   }
   if (armedInfraId) {
+    perimHoverMesh.visible = false;
     const t = pickTerrainTile(ev);
     const def = INFRA_BY_ID.get(armedInfraId);
     setTileRings(t, false, def.slot);
@@ -1812,6 +2164,29 @@ window.addEventListener('pointermove', (ev) => {
     } else {
       tooltipEl.style.display = 'none';
     }
+  } else if (ev.target === renderer.domElement && !presentMode && explodeProgress <= 0.05) {
+    // Hover feedback for interactive 30-edge perimeter brackets & 75x75mm magnetic tiles!
+    const pSlot = pickPerimeterSlot(ev);
+    if (pSlot) {
+      renderer.domElement.style.cursor = 'pointer';
+      perimHoverMesh.visible = true;
+      perimHoverMesh.position.copy(pSlot.basePos);
+      perimHoverMesh.rotation.y = pSlot.rotY;
+      perimHoverMesh.translateY(0.0414);
+      perimHoverMesh.translateZ(0.0057);
+      tooltipEl.textContent = pSlot.attached
+        ? 'Magnetic Tile (75×75 mm) · Click to detach'
+        : 'Perimeter Bracket + Iron Plate · Click to snap 75×75 mm Tile';
+      tooltipEl.style.left = `${ev.clientX}px`;
+      tooltipEl.style.top = `${ev.clientY}px`;
+      tooltipEl.style.display = 'block';
+    } else {
+      perimHoverMesh.visible = false;
+      renderer.domElement.style.cursor = '';
+      tooltipEl.style.display = 'none';
+    }
+  } else {
+    perimHoverMesh.visible = false;
   }
 });
 
@@ -1838,7 +2213,17 @@ window.addEventListener('pointerup', (ev) => {
       if (t) placeInfrastructure(t, armedInfraId, activeColor, Math.PI / 6);
     } else if (!presentMode) {
       const hitEntry = pickPlacedEntry(ev);
-      selectEntry(hitEntry);
+      if (hitEntry) {
+        selectEntry(hitEntry);
+      } else {
+        const pSlot = pickPerimeterSlot(ev);
+        if (pSlot) {
+          selectEntry(null);
+          togglePerimeterTile(pSlot);
+        } else {
+          selectEntry(null);
+        }
+      }
     }
   }
   canvasDownPos = null;
@@ -2049,6 +2434,12 @@ function applyFlatColorMode(enabled) {
       }
     });
   }
+  perimeterRoot.traverse((c) => {
+    if (!c.isMesh || !c.userData.bakedMat) return;
+    if (isolatePartActive) return;
+    c.material = enabled ? c.userData.flatMat : c.userData.bakedMat;
+    c.castShadow = !enabled;
+  });
   playSFX('click');
   showToast(enabled ? 'Flat Colors: On (CAD Mode)' : 'Cycles-Baked Photorealistic Mode');
 }
@@ -2185,6 +2576,12 @@ document.getElementById('btn-dismiss-onboard').addEventListener('click', () => {
 document.querySelectorAll('[data-env]').forEach(btn => {
   btn.addEventListener('click', () => setEnvironmentPreset(btn.dataset.env));
 });
+document.getElementById('tog-perimeter').addEventListener('click', () => {
+  setPerimeterVisible(!perimeterVisible, true);
+  showToast(perimeterVisible ? 'Perimeter Magnetic Wall: On' : 'Perimeter Magnetic Wall: Off');
+});
+document.getElementById('btn-wall-all').addEventListener('click', () => setAllPerimeterTiles(true));
+document.getElementById('btn-wall-none').addEventListener('click', () => setAllPerimeterTiles(false));
 document.getElementById('tog-flat').addEventListener('click', () => applyFlatColorMode(!flatColorMode));
 document.getElementById('tog-bloom').addEventListener('click', () => {
   bloomEnabled = !bloomEnabled;
@@ -2434,6 +2831,9 @@ window.addEventListener('keydown', (ev) => {
     setExplodeState(explodeTarget < 0.5);
   } else if ((ev.key === 'f' || ev.key === 'F') && !ev.repeat) {
     applyFlatColorMode(!flatColorMode);
+  } else if ((ev.key === 'm' || ev.key === 'M') && !ev.repeat) {
+    setPerimeterVisible(!perimeterVisible, true);
+    showToast(perimeterVisible ? 'Perimeter Magnetic Wall: On' : 'Perimeter Magnetic Wall: Off');
   } else if ((ev.key === 'p' || ev.key === 'P') && !ev.repeat) {
     setPresentationMode(!presentMode);
   } else if (ev.key === '?' || (ev.shiftKey && ev.key === '/')) {
@@ -2522,6 +2922,28 @@ function animate() {
       entry.group.scale.set(sx, sy, sx);
       if (explodeProgress < 0.02) entry.group.position.y = entry.tile.pos.y + lift;
       if (t >= 1.0) entry.group.scale.set(1, 1, 1);
+    }
+  }
+
+  // Animate magnetic snap-on / pop-off for 75x75mm perimeter wall tiles
+  for (const s of perimeterSlots) {
+    if (s.attached && s.snapT < 1.0) {
+      s.snapT = Math.min(1.0, s.snapT + dt * 5.2);
+      const t = Math.max(0, s.snapT);
+      const ease = 1 - Math.pow(1 - t, 3);
+      s.tileInner.position.set(0, 0.0414 + (1 - ease) * 0.032, 0.0057 + (1 - ease) * 0.016);
+      const sc = 0.88 + 0.12 * ease;
+      s.tileInner.scale.set(sc, sc, 1);
+    } else if (!s.attached && s.tileGroup.visible) {
+      s.snapT = Math.max(0.0, s.snapT - dt * 6.5);
+      const ease = s.snapT;
+      s.tileInner.position.set(0, 0.0414 + (1 - ease) * 0.028, 0.0057 + (1 - ease) * 0.018);
+      s.tileInner.scale.set(0.85 + 0.15 * ease, 0.85 + 0.15 * ease, 1);
+      if (s.snapT <= 0.01) {
+        s.tileGroup.visible = false;
+        s.tileInner.position.set(0, 0.0414, 0.0057);
+        s.tileInner.scale.set(1, 1, 1);
+      }
     }
   }
 
